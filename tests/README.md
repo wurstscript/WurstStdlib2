@@ -54,6 +54,12 @@ lookup must still address the backing allocator, captured lifetimes must expire,
 removal must release the backing identity without an object-lookup override. It ends with
 `CUSTOM INDEX COMPLETE`; Jass runs the common checks and omits only spatial assertions.
 
+`--focus dummy-recycler` has no interactive steps. It checks that a returned
+caster stays unpaused, that the next checkout of the same handle delivers a
+native spell effect, and that an explicit attack order produces no weapon
+attack. Wait for `DUMMY RECYCLER COMPLETE`. Use `--baseline-ref`
+for the before-fix run with the same checks.
+
 In each printed project directory run:
 
 ```powershell

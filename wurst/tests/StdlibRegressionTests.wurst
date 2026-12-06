@@ -1,6 +1,7 @@
 package StdlibRegressionTests
 import RegressionChecks
 import RegressionArrayListTests
+import RegressionDummyRecyclerTests
 import RegressionGameplayTests
 import RegressionTerrainTests
 import RegressionUiTests
@@ -13,6 +14,7 @@ init
 	doAfter(1.) ->
 		regressionNote("Stdlib regressions; build=" + REGRESSION_BUILD + "; backend=" + (isLua ? "Lua" : "Jass"))
 		regressionGuard("ArrayList bounds", () -> runArrayListRegressions())
+		regressionGuard("dummy recycler", () -> runDummyRecyclerRegressions())
 		regressionGuard("gameplay regressions", () -> runGameplayRegressions())
 		regressionGuard("terrain normal", () -> runTerrainNormalRegression())
 		regressionGuard("UI fixtures", () -> startUiRegressions())

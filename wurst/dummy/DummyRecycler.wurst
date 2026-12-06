@@ -71,7 +71,7 @@ public class DummyRecycler
 			if isUsableDummy(dummy)
 				// A removed dummy's slot was cleared by its deindex; a killed one is removed by the discard below.
 				parkedByIndex[dummy.getIndex()] = false
-				dummy..setXY(pos)..unpause()
+				dummy.setXY(pos)
 				dummy.setFacingEx(a.degrees())
 				return dummy
 			discardInvalidDummy(dummy, true)
@@ -109,12 +109,14 @@ public class DummyRecycler
 	private static function park(unit u)
 		pool.enqueue(u)
 		parkedByIndex[u.getIndex()] = true
+		// Keep the dummy ready to cast in the checkout update.
 		u..setXY(boundMax - vec2(16, 16))
-		..pause()
 		..setFlyHeight(u.getDefaultFlyHeight(), 0)
 		..setScale(1)
 		..setVertexColor(COLOR_WHITE)
-		..setOwner(DUMMY_PLAYER, true)
+		if u.isPaused()
+			u.unpause()
+		u.setOwner(DUMMY_PLAYER, true)
 
 	/** Fresh, empty pool. Init calls it; the test runner, which skips init, calls it per test. */
 	static function reset()
@@ -145,6 +147,9 @@ init
 
 @compiletime function generateDummyUnit()
 	new AbilityDefinitionRootAncients(ROOT_ENABLER)
+	// The temporary Root ability selects its own weapon set when it roots the dummy.
+	..setRootedWeapons(1, "0")
+	..setUprootedWeapons(1, "0")
 
 	new AbilityDefinitionPermanentInvisibility(DISABLE_AUTO_ACQUIRE_ATTACK_TARGETS_ABILITY_ID)
 	..presetAutoAcquireAttackTargets(_ -> false)
@@ -178,7 +183,7 @@ init
 	..setUnitClassification("_")
 	..setPropulsionWindowdegrees(1.0)
 	..setTooltipBasic("")
-	..setAttacksEnabled(AttacksEnabled.AttackOneOnly.toObjectInt())
+	..setAttacksEnabled(AttacksEnabled.None.toObjectInt())
 	..setAttack1AnimationBackswingPoint(0)
 	..setAttack1AnimationDamagePoint(0)
 	..setAttack1CooldownTime(0)
