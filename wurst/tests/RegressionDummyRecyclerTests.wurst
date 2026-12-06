@@ -1,0 +1,57 @@
+package RegressionDummyRecyclerTests
+import AbilityIds
+import ArrayList
+import ClosureEvents
+import ClosureTimers
+import DummyRecycler
+import Orders
+import RegressionChecks
+import UnitIds
+
+int berserkEffects = 0
+int attacks = 0
+
+public function runDummyRecyclerRegressions()
+	// Hold the other entries so the next checkout must return this exact handle.
+	let held = new ArrayList<unit>()
+	let parked = DummyRecycler.parkedCount()
+	for i = 1 to parked
+		held.add(DummyRecycler.get(ZERO2, angle(0.)))
+	let caster = DummyRecycler.get(ZERO2, angle(0.))
+	DummyRecycler.recycle(caster)
+	regressionCheck(DummyRecycler.isRecycled(caster) and not caster.isPaused(), "recycled dummy is parked unpaused")
+	let reused = DummyRecycler.get(ZERO2, angle(0.))
+	regressionCheck(reused == caster, "dummy checkout reuses the same unit")
+
+	reused..setOwner(players[0], false)..addAbility(AbilityIds.berserkerRage1)..setMana(1000.)
+	berserkEffects = 0
+	let listener = EventListener.onCast(reused, AbilityIds.berserkerRage1) (_) ->
+		berserkEffects++
+	regressionCheck(reused.issueImmediateOrderById(Orders.berserk), "recycled dummy accepts a native cast order")
+	doAfter(0.6) ->
+		regressionCheck(berserkEffects == 1, "recycled dummy delivers exactly one native spell effect")
+		destroy listener
+		reused.removeAbility(AbilityIds.berserkerRage1)
+		regressionCheck(not reused.getFieldWeapon(UNIT_WEAPON_BF_ATTACKS_ENABLED, 0)
+			and not reused.getFieldWeapon(UNIT_WEAPON_BF_ATTACKS_ENABLED, 1), "rooted dummy has no enabled weapon")
+		let fog = CreateFogModifierRadius(players[0], FOG_OF_WAR_VISIBLE, 0., 0., 300., true, false)
+		FogModifierStart(fog)
+		let target = createUnit(players[PLAYER_NEUTRAL_AGGRESSIVE], UnitIds.footman, vec2(48., 0.), angle(0.))
+		target.pause()
+		regressionCheck(target.isEnemyOf(players[0]), "dummy attack fixture has a real enemy target")
+		attacks = 0
+		let attackListener = EventListener.add(EVENT_PLAYER_UNIT_ATTACKED) ->
+			if GetAttacker() == reused
+				attacks++
+		reused.issueTargetOrderById(Orders.attack, target)
+		doAfter(0.6) ->
+			regressionCheck(attacks == 0, "rooted dummy never starts a weapon attack")
+			destroy attackListener
+			target.remove()
+			DestroyFogModifier(fog)
+			reused.pause()
+			DummyRecycler.recycle(reused)
+			regressionCheck(not reused.isPaused(), "recycling normalizes an explicitly paused lease")
+			for i = 0 to held.size() - 1
+				DummyRecycler.recycle(held.get(i))
+			destroy held

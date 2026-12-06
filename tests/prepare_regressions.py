@@ -16,6 +16,7 @@ REPAIRED = (
     'wurst/closures/ClosureFrames.wurst',
     'wurst/closures/ClosureKeyPresses.wurst',
     'wurst/data/ArrayList.wurst',
+    'wurst/dummy/DummyRecycler.wurst',
     'wurst/util/TimerUtils.wurst',
     'wurst/util/TerrainUtils.wurst',
     'wurst/util/UnitSpatialIndex.wurst',
@@ -31,8 +32,8 @@ def main():
     parser.add_argument('--backend', choices=('jass', 'lua'), required=True)
     parser.add_argument('--baseline-ref', help='Git revision for the repaired files only')
     parser.add_argument('--name', default='regression-map')
-    parser.add_argument('--focus', choices=('all', 'indexing', 'custom-index'), default='all',
-                        help='Run all checks, indexing checks, or the configured-provider integration fixture')
+    parser.add_argument('--focus', choices=('all', 'indexing', 'custom-index', 'dummy-recycler'), default='all',
+                        help='Select the full suite or a focused integration fixture')
     args = parser.parse_args()
     if not args.name or any(c not in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_' for c in args.name):
         parser.error('--name must contain only letters, digits, hyphens and underscores')
@@ -92,6 +93,18 @@ import ClosureTimers
 init
     doAfter(1.) ->
         runCustomIndexRegressions()
+''')
+    if args.focus == 'dummy-recycler':
+        entry.write_text('''package StdlibRegressionTests
+import RegressionChecks
+import RegressionDummyRecyclerTests
+import ClosureTimers
+init
+    doAfter(1.) ->
+        regressionNote("Stdlib regressions; build=" + REGRESSION_BUILD + "; backend=" + (isLua ? "Lua" : "Jass"))
+        regressionGuard("dummy recycler", () -> runDummyRecyclerRegressions())
+        doAfter(1.5) ->
+            regressionSummary("DUMMY RECYCLER COMPLETE")
 ''')
     shutil.copy2(root / 'wurst.build', destination / 'wurst.build')
     shutil.copy2(base_map, destination / 'ExampleMap.w3x')
