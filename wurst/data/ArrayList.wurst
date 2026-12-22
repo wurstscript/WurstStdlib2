@@ -104,13 +104,14 @@ constant int INSERTION_SORT_CUTOFF = 12
  * on typecasting.
  **/
 public class ArrayList<T:>
-    private static T array store
-    private static int nextFreeIndex = 0
+    // Migrated lists keep their offsets, so restore the store and its allocator together.
+    @compiletime private static T array store
+    @compiletime private static int nextFreeIndex = 0
 
     // Memory management structures
-    private static int array freeSectionStart
-    private static int array freeSectionCapacity
-    private static int freeSectionCount = 0
+    @compiletime private static int array freeSectionStart
+    @compiletime private static int array freeSectionCapacity
+    @compiletime private static int freeSectionCount = 0
 
     private int startIndex
     private int capacity
