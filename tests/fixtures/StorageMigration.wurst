@@ -1,0 +1,27 @@
+// Run the compiled consumer on Jass and Lua to check the shared arena across startup.
+package StorageMigration
+import ShardedIntStorage
+
+let first = compiletime(ShardedIntStorage.allocate(JASS_MAX_ARRAY_SIZE + 1))
+let gap = compiletime(ShardedIntStorage.allocate(2))
+let last = compiletime(ShardedIntStorage.allocate(2))
+
+@compiletime function populateArena()
+	ShardedIntStorage.set(first, 45)
+	ShardedIntStorage.set(first + JASS_MAX_ARRAY_SIZE, 67)
+	ShardedIntStorage.set(last, 78)
+	ShardedIntStorage.release(gap, 2)
+
+init
+	ShardedIntStorage.get(first).assertEquals(45)
+	ShardedIntStorage.get(first + JASS_MAX_ARRAY_SIZE).assertEquals(67)
+	let reused = ShardedIntStorage.allocate(2)
+	reused.assertEquals(gap)
+	let fresh = ShardedIntStorage.allocate(2)
+	fresh.assertEquals(last + 2)
+	ShardedIntStorage.set(fresh, 123)
+	ShardedIntStorage.get(first).assertEquals(45)
+	ShardedIntStorage.get(last).assertEquals(78)
+	ShardedIntStorage.release(first, JASS_MAX_ARRAY_SIZE + 1)
+	ShardedIntStorage.allocate(2).assertEquals(first)
+	testSuccess()
