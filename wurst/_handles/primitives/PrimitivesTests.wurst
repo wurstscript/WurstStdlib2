@@ -11,7 +11,8 @@ function testClamp()
 
 @Test
 function testR2SW()
-	(1.213124.toString()).assertEquals("1.213124")
+	// R2S rounds to three decimal places by default.
+	(1.213124.toString()).assertEquals("1.213")
 	(1.213124.toString(3)).assertEquals("1.213")
 
 @Test
