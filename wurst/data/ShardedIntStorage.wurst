@@ -1,5 +1,7 @@
 package ShardedIntStorage
 import NoWurst
+import Annotations
+import MagicFunctions
 import ErrorHandling
 import Table
 
@@ -10,43 +12,44 @@ import Table
 public class ShardedIntStorage
 	private static constant int SHARD_COUNT = 32
 
-	private static int array storage0
-	private static int array storage1
-	private static int array storage2
-	private static int array storage3
-	private static int array storage4
-	private static int array storage5
-	private static int array storage6
-	private static int array storage7
-	private static int array storage8
-	private static int array storage9
-	private static int array storage10
-	private static int array storage11
-	private static int array storage12
-	private static int array storage13
-	private static int array storage14
-	private static int array storage15
-	private static int array storage16
-	private static int array storage17
-	private static int array storage18
-	private static int array storage19
-	private static int array storage20
-	private static int array storage21
-	private static int array storage22
-	private static int array storage23
-	private static int array storage24
-	private static int array storage25
-	private static int array storage26
-	private static int array storage27
-	private static int array storage28
-	private static int array storage29
-	private static int array storage30
-	private static int array storage31
-	private static int storageEnd = 0
-	private static Table freeStarts = new Table()
-	private static Table freeSizes = new Table()
-	private static Table allocationSizes = new Table()
-	private static int freeCount = 0
+	// A migrated address must still refer to the same live allocation at runtime.
+	@compiletime private static int array storage0
+	@compiletime private static int array storage1
+	@compiletime private static int array storage2
+	@compiletime private static int array storage3
+	@compiletime private static int array storage4
+	@compiletime private static int array storage5
+	@compiletime private static int array storage6
+	@compiletime private static int array storage7
+	@compiletime private static int array storage8
+	@compiletime private static int array storage9
+	@compiletime private static int array storage10
+	@compiletime private static int array storage11
+	@compiletime private static int array storage12
+	@compiletime private static int array storage13
+	@compiletime private static int array storage14
+	@compiletime private static int array storage15
+	@compiletime private static int array storage16
+	@compiletime private static int array storage17
+	@compiletime private static int array storage18
+	@compiletime private static int array storage19
+	@compiletime private static int array storage20
+	@compiletime private static int array storage21
+	@compiletime private static int array storage22
+	@compiletime private static int array storage23
+	@compiletime private static int array storage24
+	@compiletime private static int array storage25
+	@compiletime private static int array storage26
+	@compiletime private static int array storage27
+	@compiletime private static int array storage28
+	@compiletime private static int array storage29
+	@compiletime private static int array storage30
+	@compiletime private static int array storage31
+	@compiletime private static int storageEnd = 0
+	private static Table freeStarts = compiletime(new Table())
+	private static Table freeSizes = compiletime(new Table())
+	private static Table allocationSizes = compiletime(new Table())
+	@compiletime private static int freeCount = 0
 
 	static function capacity() returns int
 		return SHARD_COUNT * JASS_MAX_ARRAY_SIZE

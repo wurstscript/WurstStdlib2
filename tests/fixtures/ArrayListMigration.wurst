@@ -1,0 +1,32 @@
+// Run the compiled consumer on Jass and Lua. A compile-time unit test cannot see lost storage.
+package ArrayListMigration
+import ArrayList
+import IntMap
+import PriorityQueue
+
+let numbers = compiletime(new ArrayList<int>(2))
+let squares = compiletime(new IntMap<int>())
+let queue = compiletime(new PriorityQueue<int>(intComparator))
+
+@compiletime function fillLists()
+	numbers.add(41, 42)
+	squares.put(-5, 25)
+	squares.put(0, 100)
+	queue.add(55)
+	queue.add(12)
+
+init
+	numbers.size().assertEquals(2)
+	numbers.get(0).assertEquals(41)
+	numbers.get(1).assertEquals(42)
+	let other = new ArrayList<int>(2)
+	other.add(600, 700)
+	numbers.get(0).assertEquals(41)
+	squares.get(-5).assertEquals(25)
+	squares.get(0).assertEquals(100)
+	queue.peek().assertEquals(12)
+	numbers.add(43)
+	numbers.get(2).assertEquals(43)
+	other.get(0).assertEquals(600)
+	destroy other
+	testSuccess()
