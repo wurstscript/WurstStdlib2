@@ -1,0 +1,27 @@
+// Compile this consumer with -runcompiletimefunctions and run the generated Jass.
+// The string index must survive until init, including collisions resolved at compile time.
+package StringMigration
+import HashMap
+
+let byId = compiletime(new HashMap<int, string>())
+let byName = compiletime(new HashMap<string, int>())
+let squares = compiletime(new HashMap<int, int>())
+
+@compiletime function fillMaps()
+	byId.put(1, "hello")
+	byId.put(2, "Hello")
+	byName.put("hello", 11)
+	byName.put("Hello", 22)
+	for i = 1 to 100
+		squares.put(i, i * i)
+
+init
+	squares.size().assertEquals(100)
+	squares.get(50).assertEquals(2500)
+	byId.size().assertEquals(2)
+	byId.get(1).assertEquals("hello")
+	byId.get(2).assertEquals("Hello")
+	// The two spellings have the same StringHash. Read them in reverse insertion order.
+	byName.get("Hello").assertEquals(22)
+	byName.get("hello").assertEquals(11)
+	testSuccess()
