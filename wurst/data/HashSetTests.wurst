@@ -50,3 +50,36 @@ function testHashSet()
 	set.has(0).assertEquals(false)
 	set.has(11).assertEquals(true)
 	destroy set
+
+@Test function removingReplacementPreservesOtherElements()
+	let set = new HashSet<int>()
+	set.add(11, 22)
+	set.set(1, 33)
+	set.has(22).assertEquals(false)
+	set.remove(33).assertEquals(true)
+	set.size().assertEquals(1)
+	set.get(0).assertEquals(11)
+	set.has(33).assertEquals(false)
+	destroy set
+
+@Test function setAppendsOnlyNewElements()
+	let set = new HashSet<int>()
+	set.add(11, 22)
+	set.set(1, 11)
+	set.set(set.size(), 22)
+	set.set(set.size(), 0)
+	set.size().assertEquals(3)
+	set.remove(0).assertEquals(true)
+	set.get(0).assertEquals(11)
+	set.get(1).assertEquals(22)
+	destroy set
+
+@Test function removingAfterCompactionUsesUpdatedPositions()
+	let set = new HashSet<int>()
+	set.add(11, 22, 33)
+	set.removeIf(x -> x == 11)
+	set.remove(22).assertEquals(true)
+	set.size().assertEquals(1)
+	set.get(0).assertEquals(33)
+	set.has(22).assertEquals(false)
+	destroy set
