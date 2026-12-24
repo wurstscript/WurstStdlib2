@@ -210,3 +210,15 @@ function testIMForEach()
 
 
 	destroy map
+
+@Test function removeOneValueAtZeroKey()
+	let map = new IterableMap<int, int>()
+	map.put(0, 77)
+	map.put(2, 77)
+	map.removeValue(77, false)
+	map.size().assertEquals(1)
+	map.has(0).assertEquals(false)
+	map.get(2).assertEquals(77)
+	map.removeValue(77, true)
+	map.size().assertEquals(0)
+	destroy map
