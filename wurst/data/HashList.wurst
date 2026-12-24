@@ -1,4 +1,5 @@
 package HashList
+import MagicFunctions
 import NoWurst
 import Annotations
 import Hashtable
@@ -9,8 +10,8 @@ import Hashtable
  * Removing elements from a HashList is slower than of LinkedLists.
 */
 public class HashList<T>
-	private static constant ht = initHashtable()
-	private static constant occurences = initHashtable()
+	private static constant ht = compiletime(initHashtable())
+	private static constant occurences = compiletime(initHashtable())
 
 	private int size = 0
 
