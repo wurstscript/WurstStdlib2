@@ -4,7 +4,7 @@ For the LinkedList, UnitIndexer and LastOrder audit regressions, see
 [AUDIT_VALIDATION.md](AUDIT_VALIDATION.md). That focused map uses real orders and
 timers and requires no mouse/key interaction.
 
-Run `rtk proxy python tests/check_native_bridges.py` to guard the single native
+Run `python tests/check_native_bridges.py` to guard the single native
 frame/key bridge. `--self-test` checks that the guard rejects per-pair triggers,
 extra native actions and native-condition dispatch. This is a structural check,
 not proof that the engine delivers events.
@@ -27,8 +27,8 @@ consuming map's policies. It disables `StdlibIngameTests` autorun so two suites 
 not deform terrain and run error probes concurrently.
 
 ```powershell
-rtk proxy python tests/prepare_regressions.py --backend jass --name after
-rtk proxy python tests/prepare_regressions.py --backend lua --name after
+python tests/prepare_regressions.py --backend jass --name after
+python tests/prepare_regressions.py --backend lua --name after
 ```
 
 For listener/indexing changes, `--focus indexing` runs the gameplay, startup-policy,
@@ -63,8 +63,8 @@ for the before-fix run with the same checks.
 In each printed project directory run:
 
 ```powershell
-rtk proxy grill build ExampleMap.w3x --quiet
-rtk proxy grill run ExampleMap.w3x --quiet
+grill build ExampleMap.w3x --quiet
+grill run ExampleMap.w3x --quiet
 ```
 
 Keep the generated map, compiler version, Warcraft III build, backend, source revision
@@ -124,7 +124,7 @@ and restore them only inside a disposable prepared project.
 The interpreter supplement can also run in either project:
 
 ```powershell
-rtk proxy grill test RegressionRegistrationTests.pendingCastRegistrationDoesNotIndexTheUnit --quiet
+grill test RegressionRegistrationTests.pendingCastRegistrationDoesNotIndexTheUnit --quiet
 ```
 
 It checks that registration does not force indexing or write a listener into index
