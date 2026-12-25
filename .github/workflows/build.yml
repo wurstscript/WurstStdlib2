@@ -32,7 +32,8 @@ jobs:
           unzip -q "$archive" -d "$HOME/.wurst"
           mkdir -p "$HOME/.wurst/grill-cli"
           gh release download nightly-master -R wurstscript/WurstSetup -p WurstSetup.jar -O "$HOME/.wurst/grill-cli/grill.jar"
-          chmod +x "$HOME/.wurst"/{grill,wurstscript,wurst-runtime/bin/java}
+          # Grill starts the compiler in a child JVM via jspawnhelper.
+          chmod +x "$HOME/.wurst"/{grill,wurstscript,wurst-runtime/bin/java,wurst-runtime/lib/jspawnhelper}
           echo "$HOME/.wurst" >> "$GITHUB_PATH"
           echo "Testing with Wurst $version"
           test "$("$HOME/.wurst/wurstscript" -version)" = "$version"
