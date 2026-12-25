@@ -1,0 +1,37 @@
+// Compile as a consumer with -runcompiletimefunctions and execute the generated JASS.
+// A compile-time unit test alone cannot check the state after migration.
+package GamecacheMigration
+import HashMap
+import HashSet
+
+class Key
+
+class Entry
+	let values = new IterableMap<string, int>()
+
+let byKey = compiletime(new HashMap<Key, int>())
+let entries = compiletime(new IterableMap<string, Entry>())
+let squares = compiletime(new HashMap<int, int>())
+
+@compiletime function seed()
+	byKey.put(new Key(), 77)
+	let entry = new Entry()
+	entry.values.put("hello", 11)
+	entry.values.put("Hello", 22)
+	entries.put("first", entry)
+	for i = 1 to 100
+		squares.put(i, i * i)
+	let scratch = new HashSet<int>()
+	scratch.add(77)
+
+init
+	squares.size().assertEquals(100)
+	squares.get(50).assertEquals(2500)
+	let entry = entries.get("first")
+	entry.values.get("Hello").assertEquals(22)
+	entry.values.get("hello").assertEquals(11)
+	byKey.has(new Key()).assertEquals(false)
+	let fresh = new HashSet<int>()
+	fresh.add(77)
+	fresh.size().assertEquals(1)
+	testSuccess()

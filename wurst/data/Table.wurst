@@ -1,4 +1,5 @@
 package Table
+import MagicFunctions
 import NoWurst
 import public Hashtable
 
@@ -8,7 +9,7 @@ import public Hashtable
 	arbitrary handles (only int/real/boolean/string via gamecache), so this
 	branch's Table only supports those primitive value types. */
 public class Table
-	private static constant ht = initHashtable()
+	private static constant ht = compiletime(initHashtable())
 
 	function loadBoolean(int parentKey) returns boolean
 		return ht.loadBoolean(this castTo int, parentKey)

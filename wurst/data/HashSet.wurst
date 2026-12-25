@@ -1,10 +1,11 @@
 package HashSet
+import MagicFunctions
 import public HashList
 import ErrorHandling
 
 /** Generic set implementation */
 public class HashSet<T> extends HashList<T>
-	private static constant position = initHashtable()
+	private static constant position = compiletime(initHashtable())
 
 	/** Adds an element to this set */
 	override function add(vararg T elems)
