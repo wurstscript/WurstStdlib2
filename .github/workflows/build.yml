@@ -8,14 +8,34 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    container: frotty/wurstscript
+    permissions:
+      contents: read
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
-      - name: Update Wurst
-        run: grill install wurstscript
+      # The old container's installer always downloads the frozen nightly compiler.
+      - name: Install the latest stable compiler and Grill
+        working-directory: ${{ runner.temp }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(gh release view -R wurstscript/WurstScript --json tagName --jq .tagName)
+          version=${tag#v}
+          archive="wurst-compiler-$version-linux-x64.zip"
+          gh release download "$tag" -R wurstscript/WurstScript -p "$archive" -p "$archive.sha256"
+          sha256sum -c "$archive.sha256"
+          unzip -q "$archive" -d "$HOME/.wurst"
+          mkdir -p "$HOME/.wurst/grill-cli"
+          gh release download nightly-master -R wurstscript/WurstSetup -p WurstSetup.jar -O "$HOME/.wurst/grill-cli/grill.jar"
+          chmod +x "$HOME/.wurst"/{grill,wurstscript,wurst-runtime/bin/java}
+          echo "$HOME/.wurst" >> "$GITHUB_PATH"
+          echo "Testing with Wurst $version"
+          test "$("$HOME/.wurst/wurstscript" -version)" = "$version"
 
       - name: Install Dependencies
         run: grill install
