@@ -1,64 +1,26 @@
-[![Build Status](http://peeeq.de/hudson/job/StdLib2/badge/icon)](http://peeeq.de/hudson/job/StdLib2/) [![Build Status](https://travis-ci.org/wurstscript/WurstStdlib2.svg?branch=master)](https://travis-ci.org/wurstscript/WurstStdlib2)
-# StdLib2
-Revamped version of the WurstScript Standard Library. Provides core packages for basic mapping needs as well as advanced math and system packages for advanced users.
+[![Build](https://github.com/wurstscript/WurstStdlib2/actions/workflows/build.yml/badge.svg?branch=pre1.29)](https://github.com/wurstscript/WurstStdlib2/actions/workflows/build.yml?query=branch%3Apre1.29)
 
-# Usage Notes
+# Wurst Standard Library
 
-## Linked Lists
+This branch targets Warcraft III 1.24 through 1.31. The library provides collections, math and string utilities, Warcraft III native wrappers and object editing tools.
 
-### The Linked List Module
+## Check the library
 
-If you encounter the case that you always want to iterate over all instances of a class, creating LinkedList objects and storing the instances in it is unnecessary overhead.
+Use the latest stable Wurst compiler. From the repository root, run these commands to install the core Jass files for `v1.28`, check the source and run the unit tests.
 
-```python
-# bad
-LinkedList<A> list
-class A
-  construct()
-    list.add(this)
-    
-...
-for a in list
-
+```sh
+grill install
+grill typecheck --quiet
+grill test --quiet
 ```
 
-Instead the class itself can act as a linked list, so that each instance knows it's next and previous neighbour.
+## Linked lists
 
-```python
-# better, but still allocating iterators
-class A
-  use LinkedListModule
-    
-...
-for a in A
+Use `LinkedListModule` when you need to iterate over every instance of a class. It links instances as they are constructed.
 
+```wurst
+class Item
+    use LinkedListModule
 ```
 
-### Efficiently Iterating LinkedLists
-
-If you have a for each loop over a list like so:
-
-```python
-LinkedList<X> list
-for elem in list 
-```
-
-Then wurst will create and destroy an iterator object each time you execute the loop.
-
-If you know that your loop is not nested, you can use the static iterator instead and save the overhead.
-
-```python
-# better, but limited
-LinkedList<X> list
-for elem from list.staticItr()
-```
-
-**Note** that it has to be a for .. *from* loop now.
-
-## Object Editing
-
-The Stdlib provides natives as well as presets to easily generate wc3 object data such as units, abilities, buffs, etc.
-
-
-
-
+For an ordinary `LinkedList`, use `for item in items`. In a loop that cannot reenter iteration on the same list, you can reuse the list's iterator with `for item from items.staticItr()`. A second call to `staticItr()` resets the first traversal.

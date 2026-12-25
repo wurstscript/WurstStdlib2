@@ -5,18 +5,9 @@ a library, not a map project: most packages here are the wrappers and
 abstractions that consuming map projects build on, so API shape, naming, and
 backwards compatibility matter more than in app code.
 
-## Branch Context: pre1.29 (legacy patch)
+## Branch context
 
-This branch targets the **pre-1.29 Warcraft III patches**, i.e. patch **1.28
-and lower**.
-
-- It intentionally does **not** contain all of the latest stdlib features.
-  Many newer features rely on natives that only exist on patch 1.29+, so they
-  cannot be supported here.
-- When adding or changing code on this branch, restrict yourself to natives and
-  APIs available on 1.28 and earlier. Do not introduce dependencies on
-  1.29+-only natives.
-- The `master` branch tracks the latest patch and carries the newer features.
+This branch targets Warcraft III 1.24 through 1.31. Keep the 1.24 API baseline. Grill also selects this branch for classic 1.29 to 1.31 projects that lack Reforged natives. The library tests target `v1.28` in `wurst.build`.
 
 ## Working Rules
 
