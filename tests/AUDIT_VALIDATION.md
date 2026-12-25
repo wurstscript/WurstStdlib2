@@ -30,15 +30,15 @@ error and prevent its return.
 From the repository root:
 
 ```powershell
-rtk proxy python tests/prepare_audit_regressions.py --backend lua --name audit-after
-rtk proxy python tests/prepare_audit_regressions.py --backend jass --name audit-after
+python tests/prepare_audit_regressions.py --backend lua --name audit-after
+python tests/prepare_audit_regressions.py --backend jass --name audit-after
 ```
 
 In each printed directory, build and launch the disposable map:
 
 ```powershell
-rtk proxy grill build ExampleMap.w3x --quiet
-rtk proxy grill run ExampleMap.w3x --quiet
+grill build ExampleMap.w3x --quiet
+grill run ExampleMap.w3x --quiet
 ```
 
 The map must actually start. After the loading screen, automatic assertions run
