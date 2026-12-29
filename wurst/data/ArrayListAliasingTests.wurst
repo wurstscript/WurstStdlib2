@@ -1,0 +1,245 @@
+package ArrayListAliasingTests
+import ArrayList
+
+/** Minimal stand-in for a building shape (only what the search loop uses). */
+class CFBuildingTest
+    boolean isAntiAir = false
+    ArrayList<CFBuildingTest> upgrades = null
+
+    construct(boolean isAntiAir, ArrayList<CFBuildingTest> upgrades)
+        this.isAntiAir = isAntiAir
+        this.upgrades = upgrades
+
+
+/**
+ * Structurally a worklist search, with a hard iteration guard so the test
+ * fails instead of hanging if toCheck grows without bound.
+ */
+function iterativeSearchHasAntiAir(ArrayList<CFBuildingTest> startUpgrades) returns boolean
+    let toCheck = new ArrayList<CFBuildingTest>()
+    toCheck.addAll(startUpgrades)
+
+    var result = false
+    var guard = 0
+
+    while not toCheck.isEmpty()
+        guard++
+        // If addAll(self) ran away, size would explode and this guard would trip.
+        if guard > 2000
+            testFail("iterativeSearch did not terminate (likely addAll(self) via aliasing upgrades==toCheck)")
+
+        let b = toCheck.removeAtUnordered(toCheck.size() - 1)
+        if b.isAntiAir
+            result = true
+            break
+        if b.upgrades != null
+            toCheck.addAll(b.upgrades)
+
+    destroy toCheck
+    return result
+
+
+@Test
+function testIterativeSearch_NormalTree_TerminatesAndFindsAA()
+    // A -> B -> C(AA)
+    let cUp = new ArrayList<CFBuildingTest>()
+    let c = new CFBuildingTest(true, null)
+
+    let bUp = new ArrayList<CFBuildingTest>()
+    bUp.add(c)
+    let b = new CFBuildingTest(false, bUp)
+
+    let aUp = new ArrayList<CFBuildingTest>()
+    aUp.add(b)
+    let a = new CFBuildingTest(false, aUp)
+
+    let start = new ArrayList<CFBuildingTest>()
+    start.add(a)
+
+    iterativeSearchHasAntiAir(start).assertTrue()
+
+    destroy start
+    destroy aUp
+    destroy bUp
+    destroy cUp
+    destroy a
+    destroy b
+    destroy c
+
+
+@Test
+function testIterativeSearch_AliasingUpgradesToToCheck_Terminates()
+    /*
+     * Recreates the nasty case:
+     * - pop element b from toCheck
+     * - b.upgrades points to the SAME list instance as toCheck
+     * - toCheck.addAll(b.upgrades) becomes toCheck.addAll(toCheck)
+     *
+     * addAll captures the source size up front, so this terminates (it may
+     * duplicate elements once, but it stops).
+     */
+    let start = new ArrayList<CFBuildingTest>()
+
+    let aUp = new ArrayList<CFBuildingTest>()
+    let a = new CFBuildingTest(false, aUp)
+    start.add(a)
+
+    // Inlined search so we can build the alias to 'toCheck' itself.
+    let toCheck = new ArrayList<CFBuildingTest>()
+    toCheck.addAll(start)
+
+    // Alias: a.upgrades points at the toCheck list itself
+    a.upgrades = toCheck
+
+    var result = false
+    var guard = 0
+    while not toCheck.isEmpty()
+        guard++
+        if guard > 2000
+            testFail("Loop did not terminate: addAll(self) alias reproduced")
+
+        let b = toCheck.removeAtUnordered(toCheck.size() - 1)
+        if b.isAntiAir
+            result = true
+            break
+        if b.upgrades != null
+            toCheck.addAll(b.upgrades)
+
+    result.assertFalse()
+
+    destroy toCheck
+    destroy start
+    destroy aUp
+    destroy a
+
+
+/**
+ * Tuple payloads:
+ * - one purely primitive
+ * - one with a reference-type field to catch aliasing/reuse bugs
+ */
+tuple Pair(int a, int b)
+
+class Dummy
+    int id
+    construct(int id)
+        this.id = id
+
+tuple ObjPair(Dummy d, int idx)
+
+
+@Test
+function testTupleInArrayList_PreservesDistinctValues_Primitives()
+    let l = new ArrayList<Pair>()
+
+    // push enough to force growth/realloc
+    for i = 0 to 99
+        l.enqueue(Pair(i, i * 10))
+
+    // verify each slot retained its own values
+    for i = 0 to 99
+        let p = l.get(i)
+        (p.a == i).assertTrue()
+        (p.b == i * 10).assertTrue()
+
+    destroy l
+
+
+@Test
+function testTupleInArrayList_NoImplicitAliasingFromLocalVarReuse()
+    let l = new ArrayList<Pair>()
+
+    var t = Pair(1, 10)
+    l.enqueue(t)
+
+    // reassign local variable; list must keep the old tuple value
+    t = Pair(2, 20)
+    l.enqueue(t)
+
+    (l.get(0).a == 1).assertTrue()
+    (l.get(0).b == 10).assertTrue()
+    (l.get(1).a == 2).assertTrue()
+    (l.get(1).b == 20).assertTrue()
+
+    destroy l
+
+
+@Test
+function testTupleInArrayList_WithReferenceField_PreservesPerElementObject()
+    let l = new ArrayList<ObjPair>()
+
+    for i = 0 to 49
+        let d = new Dummy(1000 + i)
+        l.enqueue(ObjPair(d, i))
+
+    for i = 0 to 49
+        let op = l.get(i)
+        (op.idx == i).assertTrue()
+        (op.d != null).assertTrue()
+        (op.d.id == 1000 + i).assertTrue()
+
+    destroy l
+
+
+@Test
+function testTwoArrayListsOfSameTupleType_DoNotCrossContaminate()
+    let a = new ArrayList<Pair>()
+    let b = new ArrayList<Pair>()
+
+    for i = 0 to 49
+        a.enqueue(Pair(i, 1000 + i))
+        b.enqueue(Pair(i, 2000 + i))
+
+    for i = 0 to 49
+        (a.get(i).b == 1000 + i).assertTrue()
+        (b.get(i).b == 2000 + i).assertTrue()
+
+    destroy a
+    destroy b
+
+
+@Test
+function testFindAndSet_OnTupleList()
+    let l = new ArrayList<Pair>()
+    for i = 0 to 20
+        l.enqueue(Pair(i, 100 + i))
+
+    let p = l.find(x -> x.a == 7)
+    (p.a == 7).assertTrue()
+    (p.b == 107).assertTrue()
+
+    l.set(7, Pair(7, 7777))
+
+    (l.get(7).b == 7777).assertTrue()
+    (l.get(6).b == 106).assertTrue()
+    (l.get(8).b == 108).assertTrue()
+
+    destroy l
+
+
+/**
+ * Catches a "repeated slots" failure mode: enqueue distinct payloads, then
+ * read them back and confirm every distinct value survives.
+ */
+@Test
+function testDetectRepeatedSlotsBug()
+    let l = new ArrayList<Pair>()
+
+    for i = 0 to 30
+        l.enqueue(Pair(i, 10000 + i))
+
+    let seen = new ArrayList<int>()
+    for i = 0 to 30
+        let aVal = l.get(i).a
+        var found = false
+        for j = 0 to seen.size() - 1
+            if seen.get(j) == aVal
+                found = true
+        if not found
+            seen.enqueue(aVal)
+
+    // should see all 31 distinct values
+    seen.size().assertEquals(31)
+
+    destroy seen
+    destroy l

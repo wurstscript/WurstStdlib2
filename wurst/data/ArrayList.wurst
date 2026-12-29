@@ -1,0 +1,35 @@
+package ArrayList
+import NoWurst
+import public ArrayListCore
+import String
+
+public function asArrayList<T:>(vararg T ts) returns ArrayList<T>
+    let al = new ArrayList<T>()
+    for t in ts
+        al.add(t)
+    return al
+
+public constant Comparator<int> intComparator = (i1, i2) -> i1 < i2 ? -1 : (i1 > i2 ? 1 : 0)
+public function ArrayList<int>.sort()
+    this.sortWith(intComparator)
+
+public constant Comparator<real> realComparator = (r1, r2) -> r1 < r2 ? -1 : (r1 > r2 ? 1 : 0)
+public function ArrayList<real>.sort()
+    this.sortWith(realComparator)
+
+public constant Comparator<string> stringComparator = (s1, s2) -> stringCompare(s1, s2)
+public function ArrayList<string>.sort()
+    this.sortWith(stringComparator)
+
+/** Joins elements from a string list into one string using a separator */
+public function ArrayList<string>.joinBy(string separator) returns string
+    var joined = ""
+    for i = 0 to this.size() - 1
+        if i > 0
+            joined += separator
+        joined += this.get(i)
+    return joined
+
+/** Joins elements from a string list into one string */
+public function ArrayList<string>.join() returns string
+    return this.joinBy("")
