@@ -9,10 +9,9 @@ import Wurstunit
 /**
  * Doubly-linked list implementation that implements all common list, stack and queue operations.
  * Permits all elements (including null).
- * Use the Typecasting package if you require lists of warcraft handles.
- * LinkedLists should be generally used anywhere you need a list, because they are the most versatile
- * and fast in common operations. If you need faster contains or access operations on big lists,
- * use HashList. If you want to limit each element's occurrence to one, consider HashSet.
+ * Use TypeCasting for Warcraft handles. Choose LinkedList for frequent changes
+ * at either end or removal through an iterator. For indexed access prefer
+ * ArrayList. HashList tracks occurrence counts and HashSet keeps values unique.
  */
 public class LinkedList<T>
 	private var dummy = new LLEntry<T>(null, null, null)
@@ -153,18 +152,16 @@ public class LinkedList<T>
 		size--
 		return res
 
-	/** Removes the first occurence of t from this list.
+	/** Removes the first occurrence of t from this list.
 		Returns true if an element was removed from the list. */
 	function remove(T elem) returns bool
-		var result = false
 		var entry = dummy.next
 		while entry != dummy
 			if entry.elem == elem
 				removeEntry(entry)
-				result = true
-				break
+				return true
 			entry = entry.next
-		return result
+		return false
 
 	/** gets the size of the list (java-compat wrapper) */
 	function size() returns int
@@ -176,10 +173,7 @@ public class LinkedList<T>
 
 	/** Returns a shallow copy of this list */
 	function copy() returns LinkedList<T>
-		let list = new LinkedList<T>
-		for elem in this
-			list.add(elem)
-		return list
+		return new LinkedList<T>(this)
 
 	/** get the static iterator for this list */
 	function staticItr() returns LLIterator<T>
@@ -214,7 +208,7 @@ public class LinkedList<T>
 		dummy.next = entry
 		size++
 
-	/** replaces the first occurence of 'whichElement' with 'newElement'
+	/** replaces the first occurrence of 'whichElement' with 'newElement'
 		returns true when an element has been replaced,
 		false if 'whichelement' is not contained in the list
 	*/

@@ -17,14 +17,11 @@ already includes the entry point. Existing consuming maps do not import it impli
 
 ## Prepare and run
 
-From the repository root, prepare separate copies for both backends:
-
-The tracked `tests/fixtures/RegressionBase.w3x` supplies the base map, so these
-commands work in a fresh checkout without an ignored root `ExampleMap.w3x`.
-The preparer installs indexing/spatial-policy fixtures and test-only configs from
-`tests/fixtures/`; these stay outside library sources so they cannot replace a
-consuming map's policies. It disables `StdlibIngameTests` autorun so two suites do
-not deform terrain and run error probes concurrently.
+From the repository root, prepare a separate project for each backend. The script
+uses the tracked base map in `tests/fixtures/RegressionBase.w3x`. It copies the
+indexing and spatial policy fixtures into the test project so their configuration
+stays out of consuming maps. It disables `StdlibIngameTests` autorun to prevent
+two suites from deforming terrain and running error probes at the same time.
 
 ```powershell
 python tests/prepare_regressions.py --backend jass --name after
@@ -36,7 +33,7 @@ spatial-eligibility, native lifecycle, and birth-damage checks without the indep
 fixtures. The default remains the full suite; a focused pass does not clear unrelated
 failures in that full suite.
 
-Both profiles run `RegressionNativeLifecycle` after the shorter automatic checks.
+The full suite and the indexing profile run `RegressionNativeLifecycle` after the shorter automatic checks.
 It defines three otherwise identical footmen (plain, self-target Tornado Slow Aura,
 and no-target Tornado Slow Aura), compares raw/wrapped creation across six owners,
 then stresses entry/removal with seeds 1753, 17 and 65520. Wait for
@@ -60,7 +57,7 @@ native spell effect, and that an explicit attack order produces no weapon
 attack. Wait for `DUMMY RECYCLER COMPLETE`. Use `--baseline-ref`
 for the before-fix run with the same checks.
 
-In each printed project directory run:
+Run these commands in each project directory printed by the script.
 
 ```powershell
 grill build ExampleMap.w3x --quiet
@@ -72,8 +69,8 @@ and run log together. The `backend=` line in the runtime report must match the b
 being tested. The report's `build=` must match `source-manifest.json` in that project.
 A launcher message or successful compilation does not prove a game run.
 
-Run `python -m unittest discover -s tests -p "test_prepare_regressions.py"` to check
-preparation from a clean input tree, backend selection, and missing-input handling.
+Run `python -m unittest discover -s tests -p "test_prepare*.py"` to check both
+preparation scripts, including backend selection and missing inputs.
 
 Automatic checks start one second into the game and finish approximately 1.5 seconds
 later. The report is printed and written to

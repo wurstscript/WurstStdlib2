@@ -30,11 +30,10 @@ public class HashSet<T> extends HashList<T>
 
 	/** Removes an element from this set if present */
 	override function remove(T elem) returns boolean
-		var result = false
-		if count(elem) > 0
-			removeAt(position.loadInt(this castTo int, elem castTo int))
-			result = true
-		return result
+		if count(elem) <= 0
+			return false
+		removeAt(position.loadInt(this castTo int, elem castTo int))
+		return true
 
 	/** Remove the element at the given index.
 		Indices outside [0, size) are an error. */

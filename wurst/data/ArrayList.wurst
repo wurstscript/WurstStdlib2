@@ -14,104 +14,30 @@ constant int INSERTION_SORT_CUTOFF = 12
     error("ArrayList: Index out of bounds: " + index)
 
 /**
- * High-performance array-based list using static shared storage per type.
- * In most cases, a LinkedList is a better choice due to its flexibility.
- * This data structure is only recommended for performance-critical code
- * and requires careful use to avoid fragmentation.
+ * An indexed list with specialized storage for each element type. Prefer ArrayList
+ * for new code that appends, iterates or accesses elements by index. LinkedList is
+ * useful for frequent changes at the front or removal through an iterator.
  *
- * WHEN TO USE:
- * ===========
- * ArrayList is faster than LinkedList for:
- * - Iterating large lists (1000+ elements) - no node indirection
- * - Index based operations - O(1) vs O(n)
- * - When only appending elements to the end
+ * - Read and write by index in O(1). Iterate with `for i = 0 to list.size() - 1`.
+ * - Appending takes O(1) while capacity remains. Reserve space when the size is known.
+ *   Growth extends the last section in place or moves the elements to a new section.
+ * - Ordered insertion and removal shift the tail. When order is irrelevant,
+ *   `removeAtUnordered(i)` fills the gap with the last element in O(1).
+ * - Reuse a list with `clear()` and destroy it when finished. The caller owns its elements.
  *
- * LinkedList is better for:
- * - Insertion anywhere except the end of the list
- * - Deletions while retaining order
- * - Unknown size requirements
- * - No resize performance risk
+ * Lists of the same element type share storage. On Jass their combined capacity,
+ * including unused slots and gaps, is bounded by JASS_MAX_ARRAY_SIZE. A move needs
+ * space for both sections until copying finishes. Lua storage grows dynamically.
  *
- * TYPE SYSTEM IMPLICATIONS:
- * ========================
- * Each ArrayList<T> type gets its own static storage array.
- * - ArrayList<int>, ArrayList<unit>, ArrayList<string> = 3 separate arrays
- * - On the Jass target each type holds up to JASS_MAX_ARRAY_SIZE elements total across all
- *   instances (the Lua target grows dynamically and is not bounded by this)
- *
- * Choose wisely based on how many types you have.
- *
- * PERFORMANCE RULES:
- * ==================
- *
- * 1. PRESIZE, DON'T RESIZE
- *    Bad:  new ArrayList<int>()           // Might resize multiple times
- *    Good: new ArrayList<int>(maxSize)    // One allocation
- *
- *    Why: Resize operations copy ALL elements to new memory. Expensive!
- *
- * 2. REUSE, DON'T RECREATE
- *    Bad:  In loop `let temp = new ArrayList<int>() ... destroy temp`
- *    Good: `let temp = new ArrayList<int>() ... temp.clear()` in loop
- *
- *    Why: Allocation/Deallocation is moderately expensive and causes fragmentation
- *
- * 3. ORDERED REMOVAL IS SLOW
- *    Bad:  list.removeAt(i)              // O(n) - shifts all elements
- *    Good: list.removeAtUnordered(i)     // O(1) - swaps with last element
- *
- *    Only use removeAtUnordered() if order doesn't matter
- *
- * 4. ITERATE BY INDEX
- *    Good: for i = 0 to list.size()-1                // Zero allocation
- *    Good: list[i]                                   // Indexing operator
- *
- *    ArrayList has no iterator by design - index loops keep hot paths
- *    allocation-free.
- *
- * 5. AVOID FREQUENT INSERTS AT START
- *    Bad:  list.addtoStart(x)         // O(n) every time
- *    Good: Use LinkedList or add in reverse order
- *
- * PERFORMANCE TABLE:
- * ==================
- * Operation          | ArrayList | LinkedList | Notes
- * -------------------|-----------|------------|---------------------------
- * add(elem)          | O(1)*     | O(1)       | *O(n) on resize!
- * addtoStart(elem)   | O(n)      | O(1)       | Shifts all elements
- * get(index)         | O(1)      | O(n)       | Major ArrayList advantage
- * removeAt(index)    | O(n)      | O(n)       | ArrayList shifts elements, LinkedList walks to the index
- * removeAtUnordered  | O(1)      | N/A        | Doesn't preserve order
- * Iterate all        | Faster    | Fast       | LinkedList does double the work, but is still fast
- * Memory per element | 1 slot    | 3 slots    | Element + 2 pointers
- * Create/destroy     | Varies    | High       | AL might need memory management, LL needs to process Nodes
- *
- * MEMORY MANAGEMENT:
- * ==================
- * ArrayList uses section allocation in a shared static array per type.
- * Destroyed lists return sections to a free pool for reuse.
- * Reuse is first-fit and splits larger free sections, retaining their unused remainder.
- * Free sections stay sorted by address and adjacent sections merge on release.
- * Free space at the end of the store is reclaimed immediately. The metadata uses
- * native arrays, with no separate 256-section limit and no dropped free ranges.
- * Allocation and release take O(f) time for f nonadjacent free sections.
- *
- * Fragmentation occurs when lists grow - the old section becomes a gap.
- * Presizing avoids those copies; nonadjacent gaps remain reusable for smaller lists.
- *
- * Hard limit (wc3 / Jass native target): the shared store is a fixed-size array, so it is
- * bounded by JASS_MAX_ARRAY_SIZE total slots per type across all live instances; exceeding
- * it raises an error. On the Lua target the store is a dynamically growing table, so the
- * cap does not apply - allocateStorage branches on the magic isLua constant and skips the
- * error. ArrayList's added value on Lua is keeping element types static instead of relying
- * on typecasting.
- **/
+ * The allocator splits the first free section large enough for a request. Released
+ * sections merge with adjacent gaps, and free space at the end is reclaimed immediately.
+ * Finding or releasing a section takes O(f) for f nonadjacent free sections.
+ */
 public class ArrayList<T:>
     // Migrated lists keep their offsets, so restore the store and its allocator together.
     @compiletime private static T array store
     @compiletime private static int nextFreeIndex = 0
 
-    // Memory management structures
     @compiletime private static int array freeSectionStart
     @compiletime private static int array freeSectionCapacity
     @compiletime private static int freeSectionCount = 0
@@ -128,7 +54,7 @@ public class ArrayList<T:>
     construct()
         allocateStorage(INITIAL_CAPACITY)
 
-    /** Creates a new list with specified initial capacity - RECOMMENDED for performance */
+    /** A nonpositive initial capacity selects the default. */
     construct(int initialCapacity)
         allocateStorage(initialCapacity > 0 ? initialCapacity : INITIAL_CAPACITY)
 
@@ -142,11 +68,9 @@ public class ArrayList<T:>
     private function allocateStorage(int cap)
         if cap <= 0
             error("ArrayList: allocateStorage capacity must be > 0")
-        // Try to find a freed section that fits
         if tryReuseFreeSection(cap)
             return
 
-        // No suitable free section, allocate new
         if not isLua and cap > JASS_MAX_ARRAY_SIZE - nextFreeIndex
             error("ArrayList: Storage limit exceeded for type")
 
@@ -175,25 +99,24 @@ public class ArrayList<T:>
             freeSectionStart[i] = freeSectionStart[i + 1]
             freeSectionCapacity[i] = freeSectionCapacity[i + 1]
 
-    /** Frees this list's storage section for reuse */
-    private function freeStorage()
-        if capacity <= 0
+    private static function freeStorage(int sectionStart, int sectionCapacity)
+        if sectionCapacity <= 0
             return
 
         var index = 0
-        while index < freeSectionCount and freeSectionStart[index] < startIndex
+        while index < freeSectionCount and freeSectionStart[index] < sectionStart
             index++
 
         // Merge into the preceding range, or insert a new range in address order.
-        if index > 0 and freeSectionStart[index - 1] + freeSectionCapacity[index - 1] == startIndex
+        if index > 0 and freeSectionStart[index - 1] + freeSectionCapacity[index - 1] == sectionStart
             index--
-            freeSectionCapacity[index] += capacity
+            freeSectionCapacity[index] += sectionCapacity
         else
             for i = freeSectionCount downto index + 1
                 freeSectionStart[i] = freeSectionStart[i - 1]
                 freeSectionCapacity[i] = freeSectionCapacity[i - 1]
-            freeSectionStart[index] = startIndex
-            freeSectionCapacity[index] = capacity
+            freeSectionStart[index] = sectionStart
+            freeSectionCapacity[index] = sectionCapacity
             freeSectionCount++
 
         // A released range can bridge both of its neighbours.
@@ -205,16 +128,11 @@ public class ArrayList<T:>
             nextFreeIndex = freeSectionStart[index]
             removeFreeSection(index)
 
-    /** Grows the capacity (doubles it) - EXPENSIVE OPERATION! */
     private function grow()
         regrow(capacity * 2)
 
-    /** Moves this list into a freshly allocated section of newCapacity slots
-        and releases the old one - EXPENSIVE OPERATION!
-
-        A list whose section is the last one in the store is extended in place instead: no copy,
-        and no second section needed, so a list holding more than a third of the store can still
-        grow into the free space after it. */
+    /** Extend the last section in place so a large list can use the remaining
+        space without needing a second section for the copy. */
     private function regrow(int newCapacity)
         if startIndex + capacity == nextFreeIndex
             let extra = newCapacity - capacity
@@ -228,33 +146,19 @@ public class ArrayList<T:>
         let oldStart = startIndex
         let oldCapacity = capacity
 
-        // Try to allocate new section
         allocateStorage(newCapacity)
-
-        // Copy elements to new location
         for i = 0 to size - 1
             store[startIndex + i] = store[oldStart + i]
 
-        // The old section now holds duplicate references plus any stale ones past the size.
-        // It no longer belongs to a live list once freed, so clear the full high-water range
-        // before returning it to the pool; the copy above is already O(n).
-        var slotsToClear = size
-        if retainedSize > slotsToClear
-            slotsToClear = retainedSize
-        for i = 0 to slotsToClear - 1
-            store[oldStart + i] = null
-
-        // The new section contains only the current logical elements.
+        clearSection(oldStart)
         retainedSize = 0
+        freeStorage(oldStart, oldCapacity)
 
-        // Free old section
-        let tempStart = startIndex
-        let tempCap = capacity
-        startIndex = oldStart
-        capacity = oldCapacity
-        freeStorage()
-        startIndex = tempStart
-        capacity = tempCap
+    /** Include slots left behind by reset(), truncate() and Jass removals. */
+    private function clearSection(int sectionStart)
+        let slots = retainedSize > size ? retainedSize : size
+        for i = 0 to slots - 1
+            store[sectionStart + i] = null
 
     /** Releases the slot at the new size, which a removal just vacated. Lua nulls it for the GC;
         Jass extends the range ondestroy nulls, keeping removals O(1). */
@@ -265,15 +169,8 @@ public class ArrayList<T:>
             retainedSize = size + 1
 
     ondestroy
-        // Clear references
-        var slotsToClear = size
-        if retainedSize > slotsToClear
-            slotsToClear = retainedSize
-        for i = 0 to slotsToClear - 1
-            store[startIndex + i] = null
-
-        // Return storage to free pool
-        freeStorage()
+        clearSection(startIndex)
+        freeStorage(startIndex, capacity)
 
     // ============================================================================
     // BASIC OPERATIONS
@@ -449,11 +346,7 @@ public class ArrayList<T:>
         nulled so the GC can reclaim them. */
     function clear()
         if isLua
-            var slotsToClear = size
-            if retainedSize > slotsToClear
-                slotsToClear = retainedSize
-            for i = 0 to slotsToClear - 1
-                store[startIndex + i] = null
+            clearSection(startIndex)
             retainedSize = 0
         else if size > retainedSize
             // stays O(1): ondestroy nulls the range

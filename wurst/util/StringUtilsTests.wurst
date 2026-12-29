@@ -48,14 +48,11 @@ import ObjectIds
 	(fields.get(0) == null).assertTrue()
 	destroy fields
 
-@Test function testJoin()
-	let list = new LinkedList<string>()
-		..add("this", "is", "a", "string")
-
-	list.join().assertEquals("thisisastring")
-	list.joinBy(" ").assertEquals("this is a string")
-
-	destroy list
+@Test function splitAndJoinRoundTripWithMultiCharacterDelimiter()
+	let input = "alpha::beta::gamma"
+	let parts = input.split("::")
+	parts.joinBy("::").assertEquals(input)
+	destroy parts
 
 @Test function testReduce()
 	"reee      duu   cee".reduce("e").reduce("u").reduce(" ").assertEquals("re du ce")
@@ -105,14 +102,12 @@ function collectForEachIn(string s, string delim) returns string
 	let fields = new LinkedList<string>()
 	s.forEachIn(delim) (string field) ->
 		fields.add(field)
-	var joined = ""
-	for field in fields
-		joined += "[" + field + "]"
-	destroy fields
-	return joined
+	return formatFieldsAndDestroy(fields)
 
 function joinedSplit(string s, string delim) returns string
-	let fields = s.split(delim)
+	return formatFieldsAndDestroy(s.split(delim))
+
+function formatFieldsAndDestroy(LinkedList<string> fields) returns string
 	var joined = ""
 	for field in fields
 		joined += "[" + field + "]"
@@ -147,6 +142,19 @@ function joinedSplit(string s, string delim) returns string
 	"a-b_c".replaceChars("-_", " ").assertEquals("a b c")
 	"abc".replaceChars("", "x").assertEquals("abc")
 	"abc".replaceChars("xyz", "q").assertEquals("abc")
+
+@Test function controlCharactersPreserveWhitespaceAndLineBreakWidth()
+	char(0).toString().assertEquals("")
+	char(8).toString().assertEquals("")
+	char(9).toString().assertEquals("\t")
+	char(10).toString().assertEquals("\n")
+	char(11).toString().assertEquals("")
+	char(13).toString().assertEquals("\r")
+	char(31).toString().assertEquals("")
+	char(9).getWidth().assertEquals(0)
+	char(10).getWidth().assertEquals(1000000000)
+	char(13).getWidth().assertEquals(0)
+	char(32).getWidth().assertEquals(70)
 
 @Test function charRoundTrip()
 	for i = 32 to 126

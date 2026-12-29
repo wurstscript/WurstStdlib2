@@ -109,29 +109,15 @@ public abstract class Serializable
     var hash = 0
 
     function addProperty(string name, int value)
-        let prop = name + "=" + value
-        if not isValidLegacyProperty(name, prop)
-            return
-        var propLen = prop.length().toString()
-        while propLen.length() < LEN_LENGTH
-            propLen = "0" + propLen
-
-        hash += prop.getHash()
-        serOutput.append(INT_TOKEN + propLen + prop)
+        appendProperty(INT_TOKEN, name, name + "=" + value)
 
     function addProperty(string name, real value)
-        let prop = name + "=" + value
-        if not isValidLegacyProperty(name, prop)
-            return
-        var propLen = prop.length().toString()
-        while propLen.length() < LEN_LENGTH
-            propLen = "0" + propLen
-
-        hash += prop.getHash()
-        serOutput.append(REAL_TOKEN + propLen + prop)
+        appendProperty(REAL_TOKEN, name, name + "=" + value)
 
     function addProperty(string name, string value)
-        let prop = name + "=" + value
+        appendProperty(STRING_TOKEN, name, name + "=" + value)
+
+    private function appendProperty(string token, string name, string prop)
         if not isValidLegacyProperty(name, prop)
             return
         var propLen = prop.length().toString()
@@ -139,8 +125,7 @@ public abstract class Serializable
             propLen = "0" + propLen
 
         hash += prop.getHash()
-        serOutput.append(STRING_TOKEN + propLen + prop)
-
+        serOutput.append(token + propLen + prop)
 
     function getIntProperty(string name) returns int
         return intMap.get(name.getHash())

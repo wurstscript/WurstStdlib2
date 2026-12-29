@@ -5,11 +5,13 @@ Use --baseline-ref to replace only the selected production files with an older r
 the current regression tests stay identical. No commands are executed in the prepared project.
 """
 import argparse
+import hashlib
+import json
 from pathlib import Path
 import shutil
 import subprocess
-import hashlib
-import json
+
+from regression_project import copy_map_inputs, stamp_sources, valid_project_name
 
 REPAIRED = (
     'wurst/closures/ClosureEvents.wurst',
@@ -35,7 +37,7 @@ def main():
     parser.add_argument('--focus', choices=('all', 'indexing', 'custom-index', 'dummy-recycler'), default='all',
                         help='Select the full suite or a focused integration fixture')
     args = parser.parse_args()
-    if not args.name or any(c not in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_' for c in args.name):
+    if not valid_project_name(args.name):
         parser.error('--name must contain only letters, digits, hyphens and underscores')
     root = Path(__file__).resolve().parents[1]
     base_map = root / 'tests/fixtures/RegressionBase.w3x'
@@ -54,14 +56,15 @@ def main():
     for name in MAP_FIXTURES:
         shutil.copy2(root / 'tests/fixtures' / name, destination / 'wurst/tests' / name)
     entry = destination / 'wurst/tests/StdlibRegressionTests.wurst'
-    entry.write_text(entry.read_text().replace(
-        'import RegressionChecks', 'import RegressionChecks\nimport RegressionIndexerPolicy\nimport RegressionLateIndexHook\nimport RegressionSpatialEligibility\nimport RegressionNativeLifecycle').replace(
-        '\t\tregressionGuard("terrain normal"',
-        '\t\tregressionGuard("index policy", () -> runIndexerPolicyRegressions())\n\t\tregressionGuard("spatial eligibility", () -> runSpatialEligibilityRegressions())\n\t\tregressionGuard("terrain normal"').replace(
-        'checkRegressionAsyncCompletion()', 'checkRegressionAsyncCompletion()\n\t\t\tfinishIndexerPolicyRegressions()\n\t\t\tfinishLateIndexHookRegression()').replace(
-        'regressionSummary("AUTOMATIC COMPLETE; INTERACTIVE PENDING")',
-        'regressionSummary("AUTOMATIC COMPLETE; INTERACTIVE PENDING")\n\t\t\trunNativeLifecycleRegressions()'))
-    if args.focus == 'indexing':
+    if args.focus == 'all':
+        entry.write_text(entry.read_text().replace(
+            'import RegressionChecks', 'import RegressionChecks\nimport RegressionIndexerPolicy\nimport RegressionLateIndexHook\nimport RegressionSpatialEligibility\nimport RegressionNativeLifecycle').replace(
+            '\t\tregressionGuard("terrain normal"',
+            '\t\tregressionGuard("index policy", () -> runIndexerPolicyRegressions())\n\t\tregressionGuard("spatial eligibility", () -> runSpatialEligibilityRegressions())\n\t\tregressionGuard("terrain normal"').replace(
+            'checkRegressionAsyncCompletion()', 'checkRegressionAsyncCompletion()\n\t\t\tfinishIndexerPolicyRegressions()\n\t\t\tfinishLateIndexHookRegression()').replace(
+            'regressionSummary("AUTOMATIC COMPLETE; INTERACTIVE PENDING")',
+            'regressionSummary("AUTOMATIC COMPLETE; INTERACTIVE PENDING")\n\t\t\trunNativeLifecycleRegressions()'))
+    elif args.focus == 'indexing':
         entry.write_text('''package StdlibRegressionTests
 import RegressionChecks
 import RegressionGameplayTests
@@ -83,7 +86,7 @@ init
             regressionSummary("INDEXING AUTOMATIC COMPLETE")
             runNativeLifecycleRegressions()
 ''')
-    if args.focus == 'custom-index':
+    elif args.focus == 'custom-index':
         for source, target in (('CustomUnitIndexer_config.wurst', 'UnitIndexer_config.wurst'),
                                ('RegressionCustomIndex.wurst', 'RegressionCustomIndex.wurst')):
             shutil.copy2(root / 'tests/fixtures' / source, destination / 'wurst/tests' / target)
@@ -94,7 +97,7 @@ init
     doAfter(1.) ->
         runCustomIndexRegressions()
 ''')
-    if args.focus == 'dummy-recycler':
+    elif args.focus == 'dummy-recycler':
         entry.write_text('''package StdlibRegressionTests
 import RegressionChecks
 import RegressionDummyRecyclerTests
@@ -106,21 +109,12 @@ init
         doAfter(1.5) ->
             regressionSummary("DUMMY RECYCLER COMPLETE")
 ''')
-    shutil.copy2(root / 'wurst.build', destination / 'wurst.build')
-    shutil.copy2(base_map, destination / 'ExampleMap.w3x')
-    options = [line for line in (root / 'wurst_run.args').read_text().splitlines() if line.strip() != '-lua']
-    if args.backend == 'lua':
-        options.append('-lua')
-    (destination / 'wurst_run.args').write_text('\n'.join(options) + '\n')
+    options = copy_map_inputs(root, destination, args.backend)
     if args.baseline_ref:
         for filename in REPAIRED:
             content = subprocess.check_output(['git', 'show', args.baseline_ref + ':' + filename], cwd=root)
             (destination / filename).write_bytes(content)
-    files = {str(path.relative_to(destination)).replace('\\', '/'): hashlib.sha256(path.read_bytes()).hexdigest()
-             for path in sorted((destination / 'wurst').rglob('*.wurst'))}
-    fingerprint = hashlib.sha256(json.dumps([files, options], sort_keys=True).encode()).hexdigest()
-    support = destination / 'wurst/tests/RegressionChecks.wurst'
-    support.write_text(support.read_text().replace('"working-tree"', '"' + fingerprint[:16] + '"'))
+    files, fingerprint = stamp_sources(destination, options)
     (destination / 'source-manifest.json').write_text(json.dumps({
         'build': fingerprint[:16], 'sha256': fingerprint, 'backend': args.backend,
         'base_map_sha256': hashlib.sha256(base_map.read_bytes()).hexdigest(),
@@ -128,8 +122,8 @@ init
         'focus': args.focus,
     }, indent=2) + '\n')
     print(destination)
-    print('Build there: rtk proxy grill build ExampleMap.w3x --quiet')
-    print('Launch there: rtk proxy grill run ExampleMap.w3x --quiet')
+    print('Build there: grill build ExampleMap.w3x --quiet')
+    print('Launch there: grill run ExampleMap.w3x --quiet')
 
 
 if __name__ == '__main__':
