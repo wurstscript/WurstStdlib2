@@ -36,15 +36,19 @@ tuple GapMarker(int value)
 tuple SplitMarker(int value)
 
 @Test public function fragmentedReleaseDoesNotLoseCapacity()
-	let lists = new ArrayList<ArrayList<GapMarker>>(600)
-	for i = 0 to 599
-		let list = new ArrayList<GapMarker>(16)
+	// Leave room for all 600 sections before opening the 300 gaps.
+	let sectionCount = 600
+	let sectionSize = 8
+	(sectionCount * sectionSize <= JASS_MAX_ARRAY_SIZE).assertTrue()
+	let lists = new ArrayList<ArrayList<GapMarker>>(sectionCount)
+	for i = 0 to sectionCount - 1
+		let list = new ArrayList<GapMarker>(sectionSize)
 		list.add(GapMarker(i))
 		lists.add(list)
 	// More than 256 nonadjacent gaps used to overflow the free-section pool.
-	for i = 0 to 598 step 2
+	for i = 0 to sectionCount - 2 step 2
 		destroy lists.get(i)
-	for i = 1 to 599 step 2
+	for i = 1 to sectionCount - 1 step 2
 		lists.get(i).get(0).value.assertEquals(i)
 		destroy lists.get(i)
 	destroy lists

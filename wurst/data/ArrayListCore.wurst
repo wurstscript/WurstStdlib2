@@ -1,0 +1,531 @@
+package ArrayListCore
+import NoWurst
+import MagicFunctions
+import ErrorHandling
+import Annotations
+import public ArrayListCallbacks
+
+constant int INITIAL_CAPACITY = 16
+constant int INSERTION_SORT_CUTOFF = 12
+
+// Keep the slow path outside the checked accessors so they can be inlined.
+@noinline function indexOutOfBounds(int index)
+    error("ArrayList: Index out of bounds: " + index)
+
+/**
+ * A zero-based list for appends, indexed access and sequential scans.
+ * Iterate by index. Ordered removals shift later elements. Unordered removals
+ * move the last element into the vacated slot.
+ *
+ * Lists of the same element type share storage. On Jass they share a total of
+ * JASS_MAX_ARRAY_SIZE slots. Presize a list when you know its maximum size.
+ * Growth can require both the old and new sections to fit at the same time.
+ * Destroy the list to release its section. The caller owns the stored objects.
+ * Methods consume their callbacks, except sortWith, which borrows the comparator.
+ */
+public class ArrayList<T:>
+    // Migrated lists keep their offsets, so restore the store and its allocator together.
+    @compiletime private static T array store
+    @compiletime private static int nextFreeIndex = 0
+    @compiletime private static int array freeSectionStart
+    @compiletime private static int array freeSectionCapacity
+    @compiletime private static int freeSectionCount = 0
+    private int startIndex
+    private int capacity
+    private int size = 0
+    // Include stale references past size when clearing or releasing a section.
+    private int retainedSize = 0
+
+    /** Creates a new empty list with default capacity (16) */
+    construct()
+        allocateStorage(INITIAL_CAPACITY)
+
+    construct(int initialCapacity)
+        allocateStorage(initialCapacity > 0 ? initialCapacity : INITIAL_CAPACITY)
+
+    construct(thistype base)
+        allocateStorage(base.size > INITIAL_CAPACITY ? base.size : INITIAL_CAPACITY)
+        addAll(base)
+
+    private function allocateStorage(int cap)
+        if cap <= 0
+            error("ArrayList: allocateStorage capacity must be > 0")
+        if tryReuseFreeSection(cap)
+            return
+        if not isLua and cap > JASS_MAX_ARRAY_SIZE - nextFreeIndex
+            error("ArrayList: Storage limit exceeded for type")
+        startIndex = nextFreeIndex
+        capacity = cap
+        nextFreeIndex += cap
+
+    private function tryReuseFreeSection(int cap) returns boolean
+        for i = 0 to freeSectionCount - 1
+            if freeSectionCapacity[i] >= cap
+                startIndex = freeSectionStart[i]
+                capacity = cap
+                if freeSectionCapacity[i] == cap
+                    removeFreeSection(i)
+                else
+                    freeSectionStart[i] += cap
+                    freeSectionCapacity[i] -= cap
+                return true
+        return false
+
+    /** Removes metadata while retaining address order. */
+    private static function removeFreeSection(int index)
+        freeSectionCount--
+        for i = index to freeSectionCount - 1
+            freeSectionStart[i] = freeSectionStart[i + 1]
+            freeSectionCapacity[i] = freeSectionCapacity[i + 1]
+
+    private function freeStorage()
+        if capacity <= 0
+            return
+        var index = 0
+        while index < freeSectionCount and freeSectionStart[index] < startIndex
+            index++
+
+        // Merge into the preceding range, or insert a new range in address order.
+        if index > 0 and freeSectionStart[index - 1] + freeSectionCapacity[index - 1] == startIndex
+            index--
+            freeSectionCapacity[index] += capacity
+        else
+            for i = freeSectionCount downto index + 1
+                freeSectionStart[i] = freeSectionStart[i - 1]
+                freeSectionCapacity[i] = freeSectionCapacity[i - 1]
+            freeSectionStart[index] = startIndex
+            freeSectionCapacity[index] = capacity
+            freeSectionCount++
+
+        // A released range can bridge both of its neighbours.
+        if index + 1 < freeSectionCount and freeSectionStart[index] + freeSectionCapacity[index] == freeSectionStart[index + 1]
+            freeSectionCapacity[index] += freeSectionCapacity[index + 1]
+            removeFreeSection(index + 1)
+        if freeSectionStart[index] + freeSectionCapacity[index] == nextFreeIndex
+            nextFreeIndex = freeSectionStart[index]
+            removeFreeSection(index)
+
+    private function grow()
+        regrow(capacity * 2)
+
+    /** Grow a tail section in place. Otherwise copy the live elements and release the old section. */
+    private function regrow(int newCapacity)
+        if startIndex + capacity == nextFreeIndex
+            let extra = newCapacity - capacity
+            if not isLua and extra > JASS_MAX_ARRAY_SIZE - nextFreeIndex
+                error("ArrayList: Storage limit exceeded for type")
+            // Slots past the logical size keep whatever reset() retained, which stays accounted for.
+            nextFreeIndex += extra
+            capacity = newCapacity
+            return
+        let oldStart = startIndex
+        let oldCapacity = capacity
+        allocateStorage(newCapacity)
+        for i = 0 to size - 1
+            store[startIndex + i] = store[oldStart + i]
+
+        // Clear stale references from reset() or truncate() as well as the copied elements.
+        var slotsToClear = size
+        if retainedSize > slotsToClear
+            slotsToClear = retainedSize
+        for i = 0 to slotsToClear - 1
+            store[oldStart + i] = null
+
+        retainedSize = 0
+        let tempStart = startIndex
+        let tempCap = capacity
+        startIndex = oldStart
+        capacity = oldCapacity
+        freeStorage()
+        startIndex = tempStart
+        capacity = tempCap
+
+    /** Clear vacated slots immediately on Lua and on destruction on Jass. */
+    private function releaseVacatedSlot()
+        if isLua
+            store[startIndex + size] = null
+        else if size >= retainedSize
+            retainedSize = size + 1
+
+    ondestroy
+        var slotsToClear = size
+        if retainedSize > slotsToClear
+            slotsToClear = retainedSize
+        for i = 0 to slotsToClear - 1
+            store[startIndex + i] = null
+        freeStorage()
+
+    /** Adds one or more elements to the end of the list (amortized O(1)) */
+    function add(vararg T elems)
+        for elem in elems
+            if size >= capacity
+                grow()
+            store[startIndex + size] = elem
+            size++
+
+    /** Append without a capacity check. Call `reserve(size() + count)` first.
+        Exceeding capacity can overwrite another list in the same store. */
+    function unsafeAdd(T elem)
+        store[startIndex + size] = elem
+        size++
+
+    function addAll(ArrayList<T> other)
+        let otherSize = other.size
+        reserve(size + otherSize)
+        let otherStart = other.startIndex
+        for i = 0 to otherSize - 1
+            store[startIndex + size] = store[otherStart + i]
+            size++
+
+    /** Ensure room for at least `needed` elements, moving the section at most once. */
+    function reserve(int needed)
+        if needed <= capacity
+            return
+        var newCapacity = capacity
+        while newCapacity < needed
+            newCapacity *= 2
+        regrow(newCapacity)
+
+    function get(int index) returns T
+        if index < 0 or index >= size
+            indexOutOfBounds(index)
+            return null
+        return store[startIndex + index]
+
+    function set(int index, T elem)
+        if index < 0 or index >= size
+            indexOutOfBounds(index)
+            return
+        store[startIndex + index] = elem
+
+    /** Read by index in O(1). For tuple elements prefer get() and set(). */
+    function op_index(int index) returns T
+        return get(index)
+
+    function op_indexAssign(int index, T value)
+        set(index, value)
+
+    /** Returns the index of the specified element or -1 if it doesn't exist (O(n)) */
+    function indexOf(T elem) returns int
+        for i = 0 to size - 1
+            if store[startIndex + i] == elem
+                return i
+        return -1
+
+    function has(T elem) returns boolean
+        return indexOf(elem) >= 0
+
+    /** Remove and return the element at this index, preserving order in O(n). */
+    function removeAtOrdered(int index) returns T
+        if index < 0 or index >= size
+            indexOutOfBounds(index)
+            return null
+        let elem = store[startIndex + index]
+        for i = index to size - 2
+            store[startIndex + i] = store[startIndex + i + 1]
+        size--
+        releaseVacatedSlot()
+        return elem
+
+    /** Removes the element at the given index and returns it (O(n) - shifts elements) */
+    @Deprecated("This operation shifts elements, consider using #removeAtUnordered if order is not important.")
+    function removeAt(int index) returns T
+        return removeAtOrdered(index)
+
+    /** Removes the element at the given index by swapping with last element (O(1) - DOES NOT PRESERVE ORDER!) */
+    function removeAtUnordered(int index) returns T
+        if index < 0 or index >= size
+            indexOutOfBounds(index)
+            return null
+        let elem = store[startIndex + index]
+        size--
+        if index < size
+            store[startIndex + index] = store[startIndex + size]
+        releaseVacatedSlot()
+        return elem
+
+    @Deprecated("This operation shifts elements, consider using #removeUnordered if order is not important.")
+    function remove(T elem) returns bool
+        let index = indexOf(elem)
+        if index >= 0
+            removeAtOrdered(index)
+            return true
+        return false
+
+    function removeUnordered(T elem) returns bool
+        let index = indexOf(elem)
+        if index >= 0
+            removeAtUnordered(index)
+            return true
+        return false
+
+    function size() returns int
+        return size
+
+    function isEmpty() returns boolean
+        return size == 0
+
+    /** Return the first element or the type's default value if empty. */
+    function getFirst() returns T
+        if size == 0
+            return null
+        return store[startIndex]
+
+    /** Return the last element or the type's default value if empty. */
+    function getLast() returns T
+        if size == 0
+            return null
+        return store[startIndex + size - 1]
+
+    /** Keep capacity. Lua clears references now, Jass clears them on destruction. */
+    function clear()
+        if isLua
+            var slotsToClear = size
+            if retainedSize > slotsToClear
+                slotsToClear = retainedSize
+            for i = 0 to slotsToClear - 1
+                store[startIndex + i] = null
+            retainedSize = 0
+        else if size > retainedSize
+            retainedSize = size
+        size = 0
+
+    /** Reset the size in O(1), retaining capacity and references to existing values. */
+    function reset()
+        if size > retainedSize
+            retainedSize = size
+        size = 0
+
+    /** Keep the first newSize values. Retain capacity and dropped references as in reset(). */
+    function truncate(int newSize)
+        if newSize < 0 or newSize > size
+            error("ArrayList: truncate out of bounds: " + newSize)
+            return
+        if size > retainedSize
+            retainedSize = size
+        size = newSize
+
+    /** Returns a shallow copy of this list */
+    function copy() returns ArrayList<T>
+        let list = new ArrayList<T>(size)
+        for i = 0 to size - 1
+            list.add(store[startIndex + i])
+        return list
+
+    function replace(T whichElement, T newElement) returns boolean
+        let index = indexOf(whichElement)
+        if index >= 0
+            set(index, newElement)
+            return true
+        return false
+
+    /** Returns a random element from this list, or the type's null/zero value if it is empty */
+    function getRandomElement() returns T
+        if size == 0
+            return null
+        return get(GetRandomInt(0, size - 1))
+
+    function push(T elem)
+        add(elem)
+
+    /** Remove and return the last element or the type's default value if empty. */
+    function pop() returns T
+        if size == 0
+            return null
+        size--
+        let elem = store[startIndex + size]
+        releaseVacatedSlot()
+        return elem
+
+    /** Read the last element or the type's default value if empty. */
+    function peek() returns T
+        return getLast()
+
+    function enqueue(T elem)
+        add(elem)
+
+    /** Remove and return the first element in O(n) or return the type's default if empty. */
+    function dequeue() returns T
+        if size == 0
+            return null
+        return removeAtOrdered(0)
+
+    /** Adds element at the beginning of the list - WARNING: O(n) operation! */
+    function addtoStart(T elem)
+        if size >= capacity
+            grow()
+        for i = size - 1 downto 0
+            store[startIndex + i + 1] = store[startIndex + i]
+        store[startIndex] = elem
+        size++
+
+    /** Adds the given element at the given index - WARNING: O(n) operation! */
+    function addAt(T elem, int index)
+        if index < 0 or index > size
+            indexOutOfBounds(index)
+            return
+        if size >= capacity
+            grow()
+        for i = size - 1 downto index
+            store[startIndex + i + 1] = store[startIndex + i]
+        store[startIndex + index] = elem
+        size++
+
+    /** Remove matching elements in order and destroy the predicate. */
+    function removeIf(ArrayListPredicate<T> predicate)
+        var writeIndex = 0
+        for readIndex = 0 to size - 1
+            let elem = store[startIndex + readIndex]
+            if not predicate.isTrueFor(elem)
+                store[startIndex + writeIndex] = elem
+                writeIndex++
+        // Release the compacted-away tail (still the old size here) for the Lua GC
+        if isLua
+            for i = writeIndex to size - 1
+                store[startIndex + i] = null
+        else if size > retainedSize
+            retainedSize = size
+        size = writeIndex
+        destroy predicate
+
+    /** Removes elements that satisfy the predicate (O(n), does NOT preserve order) */
+    function removeUnorderedIf(ArrayListPredicate<T> predicate)
+        var i = 0
+        while i < size
+            if predicate.isTrueFor(store[startIndex + i])
+                // swaps the last element into i and shrinks - don't advance i
+                removeAtUnordered(i)
+            else
+                i++
+        destroy predicate
+
+    function forEach(ALItrClosure<T> itr) returns ArrayList<T>
+        for i = 0 to size - 1
+            itr.run(store[startIndex + i])
+        destroy itr
+        return this
+
+    function updateAll(ArrayListUpdater<T> f)
+        for i = 0 to size - 1
+            store[startIndex + i] = f.update(store[startIndex + i])
+        destroy f
+
+    function map<Q:>(MapClosure<T, Q> itr) returns ArrayList<Q>
+        let output = new ArrayList<Q>(size)
+        forEach(t -> output.add(itr.run(t)))
+        destroy itr
+        return output
+
+    /** Return a new list of matches and destroy the predicate.
+        Grow on demand so a sparse result can fit even when the source uses over half the store. */
+    function filter(ArrayListPredicate<T> predicate) returns ArrayList<T>
+        let result = new ArrayList<T>()
+        for i = 0 to size - 1
+            let elem = store[startIndex + i]
+            if predicate.isTrueFor(elem)
+                result.add(elem)
+        destroy predicate
+        return result
+
+    function foldl<Q:>(Q startValue, FoldClosure<T, Q> predicate) returns Q
+        var result = startValue
+        for i = 0 to size - 1
+            result = predicate.run(store[startIndex + i], result)
+        destroy predicate
+        return result
+
+    /** Return the first match or the type's default value if no element matches. */
+    function find(ArrayListPredicate<T> predicate) returns T
+        T result = null
+        for i = 0 to size - 1
+            let elem = store[startIndex + i]
+            if predicate.isTrueFor(elem)
+                result = elem
+                break
+        destroy predicate
+        return result
+
+    /** Performs a Fisher-Yates shuffle on this list */
+    function shuffle()
+        for i = size - 1 downto 1
+            let j = GetRandomInt(0, i)
+            let tmp = store[startIndex + i]
+            store[startIndex + i] = store[startIndex + j]
+            store[startIndex + j] = tmp
+
+    /** Sort in place. The caller retains ownership of the comparator. */
+    function sortWith(Comparator<T> comparator)
+        if comparator != null and size > 1
+            quicksort(comparator, 0, size - 1)
+
+    /** Recurse on the smaller partition to bound stack depth to O(log n). */
+    private function quicksort(Comparator<T> comparator, int lowStart, int highStart)
+        var low = lowStart
+        var high = highStart
+        while low < high
+            if high - low < INSERTION_SORT_CUTOFF
+                insertionSort(comparator, low, high)
+                return
+
+            let pivot = medianOfThree(comparator, low, low + (high - low) div 2, high)
+            let p = partition(comparator, low, high, pivot)
+
+            if p.lower - low < high - p.upper
+                quicksort(comparator, low, p.lower - 1)
+                low = p.upper + 1
+            else
+                quicksort(comparator, p.upper + 1, high)
+                high = p.lower - 1
+
+    private function insertionSort(Comparator<T> comparator, int low, int high)
+        for i = low + 1 to high
+            let value = store[startIndex + i]
+            var j = i - 1
+            while j >= low and comparator.compare(store[startIndex + j], value) > 0
+                store[startIndex + j + 1] = store[startIndex + j]
+                j--
+            store[startIndex + j + 1] = value
+
+    private function medianOfThree(Comparator<T> comparator, int a, int b, int c) returns int
+        let va = store[startIndex + a]
+        let vb = store[startIndex + b]
+        let vc = store[startIndex + c]
+        if comparator.compare(va, vb) < 0
+            if comparator.compare(vb, vc) < 0
+                return b
+            else if comparator.compare(va, vc) < 0
+                return c
+            else
+                return a
+        else
+            if comparator.compare(va, vc) < 0
+                return a
+            else if comparator.compare(vb, vc) < 0
+                return c
+            else
+                return b
+
+    /** Partitions into less-than, equal-to and greater-than regions. */
+    private function partition(Comparator<T> comparator, int low, int high, int pivotIndex) returns SortPartition
+        let pivotValue = store[startIndex + pivotIndex]
+        var lower = low
+        var upper = high
+        var current = low
+        while current <= upper
+            let comparison = comparator.compare(store[startIndex + current], pivotValue)
+            if comparison < 0
+                let temp = store[startIndex + lower]
+                store[startIndex + lower] = store[startIndex + current]
+                store[startIndex + current] = temp
+                lower++
+                current++
+            else if comparison > 0
+                let temp = store[startIndex + upper]
+                store[startIndex + upper] = store[startIndex + current]
+                store[startIndex + current] = temp
+                upper--
+            else
+                current++
+        return SortPartition(lower, upper)
+
+tuple SortPartition(int lower, int upper)
