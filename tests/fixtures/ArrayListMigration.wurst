@@ -1,0 +1,37 @@
+// Run the compiled Jass consumer. Unit tests alone cannot see lost compile-time storage.
+package ArrayListMigration
+import Annotations
+import ArrayList
+import IntMap
+
+let numbers = compiletime(new ArrayList<int>(2))
+let squares = compiletime(new IntMap<int>())
+
+@compiletime function fillLists()
+    numbers.add(41, 42)
+    for i = 1 to 100
+        squares.put(i, i * i)
+
+init
+    numbers.size().assertEquals(2)
+    numbers.get(0).assertEquals(41)
+    numbers.get(1).assertEquals(42)
+    squares.size().assertEquals(100)
+    squares.get(50).assertEquals(2500)
+
+    // New lists and growing migrated lists must leave each other's slots intact.
+    let other = new ArrayList<int>(2)
+    other.add(600, 700)
+    numbers.add(43)
+    numbers.get(0).assertEquals(41)
+    numbers.get(2).assertEquals(43)
+    other.get(0).assertEquals(600)
+
+    squares.remove(1).assertTrue()
+    squares.has(1).assertFalse()
+    squares.get(100).assertEquals(10000)
+    squares.put(-5, 25)
+    squares.get(-5).assertEquals(25)
+    squares.get(50).assertEquals(2500)
+    destroy other
+    testSuccess()

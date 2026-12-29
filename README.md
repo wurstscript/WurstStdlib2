@@ -14,6 +14,28 @@ grill typecheck --quiet
 grill test --quiet
 ```
 
+## Array lists and integer maps
+
+Use `ArrayList<T:>` for indexed access and appends. Use `IntMap<V:>` for integer keys. Both store values directly, including tuples and handles. The map uses a native hashtable only for the index of each key.
+
+```wurst
+package Scores
+import ArrayList
+import IntMap
+
+init
+    let scores = new ArrayList<int>(3)
+    scores.add(10, 20, 30)
+    let byLevel = new IntMap<int>()
+    for i = 0 to scores.size() - 1
+        byLevel.put(i + 1, scores[i])
+    print(byLevel.get(2)) // 20
+    destroy byLevel
+    destroy scores
+```
+
+On Jass, lists of the same element type share `JASS_MAX_ARRAY_SIZE` slots. An `IntMap<int>` uses two integer lists for its keys and values. Reserve capacity when you know the list size and destroy collections you own when finished.
+
 ## Linked lists
 
 Use `LinkedListModule` when you need to iterate over every instance of a class. It links instances as they are constructed.
@@ -23,4 +45,4 @@ class Item
     use LinkedListModule
 ```
 
-For an ordinary `LinkedList`, use `for item in items`. In a loop that cannot reenter iteration on the same list, you can reuse the list's iterator with `for item from items.staticItr()`. A second call to `staticItr()` resets the first traversal.
+For an ordinary `LinkedList`, use `for value in items`. In a loop that cannot reenter iteration on the same list, you can reuse the list's iterator with `for value from items.staticItr()`. A second call to `staticItr()` resets the first traversal.
