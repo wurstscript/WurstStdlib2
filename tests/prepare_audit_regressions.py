@@ -1,10 +1,11 @@
 """Prepare an isolated map for the four fresh-master audit regressions."""
 import argparse
-import hashlib
 import json
 from pathlib import Path
 import shutil
 import subprocess
+
+from regression_project import copy_map_inputs, stamp_sources, valid_project_name
 
 FILES = {
     'list': 'wurst/data/LinkedList.wurst',
@@ -20,7 +21,7 @@ def main():
     parser.add_argument('--baseline-ref')
     parser.add_argument('--baseline-file', choices=FILES)
     args = parser.parse_args()
-    if not args.name or any(c not in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_' for c in args.name):
+    if not valid_project_name(args.name):
         parser.error('name must contain only letters, digits, hyphens and underscores')
     if bool(args.baseline_ref) != bool(args.baseline_file):
         parser.error('baseline-ref and baseline-file must be specified together')
@@ -43,7 +44,6 @@ def main():
     testdir.mkdir()
     for name in ('RegressionChecks.wurst', 'RegressionAuditTests.wurst', 'RegressionAbortOrderConsumer.wurst'):
         shutil.copy2(root / 'wurst/tests' / name, testdir / name)
-    baseline_note = None
     if args.baseline_file:
         filename = FILES[args.baseline_file]
         content = subprocess.check_output(['git', 'show', args.baseline_ref + ':' + filename], cwd=root).decode()
@@ -78,20 +78,11 @@ init
 \t\t\tregressionCheck(expectedErrors == 11, "exactly eleven caught bounds errors")
 \t\t\tregressionSummary("AUDIT COMPLETE")
 ''')
-    shutil.copy2(root / 'wurst.build', destination / 'wurst.build')
-    shutil.copy2(root / 'tests/fixtures/RegressionBase.w3x', destination / 'ExampleMap.w3x')
-    options = [x for x in (root / 'wurst_run.args').read_text().splitlines() if x.strip() != '-lua']
-    if args.backend == 'lua':
-        options.append('-lua')
-    (destination / 'wurst_run.args').write_text('\n'.join(options) + '\n')
-    hashes = {str(p.relative_to(destination)).replace('\\', '/'): hashlib.sha256(p.read_bytes()).hexdigest()
-              for p in sorted((destination / 'wurst').rglob('*.wurst'))}
-    stamp = hashlib.sha256(json.dumps([hashes, options], sort_keys=True).encode()).hexdigest()[:16]
-    support = testdir / 'RegressionChecks.wurst'
-    support.write_text(support.read_text().replace('"working-tree"', '"' + stamp + '"'))
+    options = copy_map_inputs(root, destination, args.backend)
+    hashes, fingerprint = stamp_sources(destination, options)
     (destination / 'source-manifest.json').write_text(json.dumps({
-        'build': stamp, 'backend': args.backend, 'baseline_ref': args.baseline_ref,
-        'baseline_file': args.baseline_file, 'baseline_note': baseline_note,
+        'build': fingerprint[:16], 'backend': args.backend, 'baseline_ref': args.baseline_ref,
+        'baseline_file': args.baseline_file, 'baseline_note': None,
         'files_before_stamp': hashes, 'options': options,
     }, indent=2) + '\n')
     print(destination)

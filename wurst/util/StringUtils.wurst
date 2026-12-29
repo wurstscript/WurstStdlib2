@@ -22,9 +22,10 @@ constant WC3LIMIT_OBJECTS_DESCRIPTION_LENGTH = 1023 // Should be a global for wh
 
 public function texttag.center(vec3 pos, string message, real size) returns texttag
 	var str = message
-	while str.contains("|cff")
-		let idx = str.indexOf("|cff")
-		str = str.substring(0, idx) + str.substring(idx + 10, str.length())
+	var idx = str.indexOf("|cff")
+	while idx != -1
+		str = str.substring(0, idx) + str.substring(idx + 10)
+		idx = str.indexOf("|cff")
 	this..setPos(pos - vec2(str.getWidth() / 1000. * bezier3(3.0, 8.0, 11.5, size / 25)  * 6.5, 0))
 	..setText(message, size)
 	return this
@@ -196,13 +197,12 @@ public function string.isNumber() returns bool
 
 /** Checks whether a string is valid in terms of max WC3 string length for various usages (Ability Description, Quest Description,...).*/
 public function string.isValidDescription() returns bool
-	var isValid = true
 	if this.length() > WC3LIMIT_OBJECTS_DESCRIPTION_LENGTH
-		isValid = false
 		error("String <"+this+"> is too long. Length: "+this.length())
-	return isValid
+		return false
+	return true
 
-/** Replaces all occurences of any character from given charlist by a given replacement string.
+/** Replaces all occurrences of any character from given charlist by a given replacement string.
 	Single pass: replacement text is never scanned again, so "ab".replaceChars("ab", "ba") is "baba". */
 public function string.replaceChars(string charset, string replacementChar) returns string
 	var newString = ""
@@ -226,38 +226,9 @@ init
 	stringToIndex("") // just to remove the TypeCasting warning
 
 function widthInit()
-	width[0] = 0
-	width[1] = 0
-	width[2] = 0
-	width[3] = 0
-	width[4] = 0
-	width[5] = 0
-	width[6] = 0
-	width[7] = 0 //\a
-	width[8] = 0 //\b
-	width[9] = 0 //\t
-	width[10] = 1000000000 //\n
-	width[11] = 0 //\v
-	width[12] = 0 //\f
-	width[13] = 0 //\r
-	width[14] = 0
-	width[15] = 0
-	width[16] = 0
-	width[17] = 0
-	width[18] = 0
-	width[19] = 0
-	width[20] = 0
-	width[21] = 0
-	width[22] = 0
-	width[23] = 0
-	width[24] = 0
-	width[25] = 0
-	width[26] = 0
-	width[27] = 0 //\e
-	width[28] = 0
-	width[29] = 0
-	width[30] = 0
-	width[31] = 0
+	// Newlines force a line break even when space remains.
+	for i = 0 to 31
+		width[i] = i == 10 ? 1000000000 : 0
 	width[' '] = 70
 	width['!'] = 60
 	width['"'] = 80
@@ -361,38 +332,16 @@ function s2cInit()
 			s2c[StringHash(c2s[i]) div 0x1F0748 + 0x3EA] = i
 
 function c2sInit()
-	c2s[0] = ""
-	c2s[1] = ""
-	c2s[2] = ""
-	c2s[3] = ""
-	c2s[4] = ""
-	c2s[5] = ""
-	c2s[6] = ""
-	c2s[7] = "" //\a
-	c2s[8] = "" //\b
-	c2s[9] = "\t"
-	c2s[10] = "\n"
-	c2s[11] = "" //\v
-	c2s[12] = "" //\f
-	c2s[13] = "\r"
-	c2s[14] = ""
-	c2s[15] = ""
-	c2s[16] = ""
-	c2s[17] = ""
-	c2s[18] = ""
-	c2s[19] = ""
-	c2s[20] = ""
-	c2s[21] = ""
-	c2s[22] = ""
-	c2s[23] = ""
-	c2s[24] = ""
-	c2s[25] = ""
-	c2s[26] = ""
-	c2s[27] = "" //\e
-	c2s[28] = ""
-	c2s[29] = ""
-	c2s[30] = ""
-	c2s[31] = ""
+	for i = 0 to 31
+		switch i
+			case 9
+				c2s[i] = "\t"
+			case 10
+				c2s[i] = "\n"
+			case 13
+				c2s[i] = "\r"
+			default
+				c2s[i] = ""
 	c2s[' '] = " "
 	c2s['!'] = "!"
 	c2s['"'] = "\""

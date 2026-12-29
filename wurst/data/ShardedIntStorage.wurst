@@ -193,6 +193,14 @@ public class ShardedIntStorage
 			case 31
 				storage31[index] = value
 
+	// Fill the gap with the last range. A merging scan must revisit this index.
+	private static function removeFreeRange(int index)
+		freeCount--
+		freeStarts.saveInt(index, freeStarts.loadInt(freeCount))
+		freeSizes.saveInt(index, freeSizes.loadInt(freeCount))
+		freeStarts.removeInt(freeCount)
+		freeSizes.removeInt(freeCount)
+
 	static function tryAllocate(int size) returns int
 		if size <= 0
 			return -1
@@ -203,11 +211,7 @@ public class ShardedIntStorage
 				freeStarts.saveInt(i, reusedStart + size)
 				freeSizes.saveInt(i, freeSize - size)
 				if freeSize == size
-					freeCount--
-					freeStarts.saveInt(i, freeStarts.loadInt(freeCount))
-					freeSizes.saveInt(i, freeSizes.loadInt(freeCount))
-					freeStarts.removeInt(freeCount)
-					freeSizes.removeInt(freeCount)
+					removeFreeRange(i)
 				allocationSizes.saveInt(reusedStart, size)
 				return reusedStart
 		if size > capacity() - storageEnd
@@ -238,11 +242,7 @@ public class ShardedIntStorage
 			if candidateStart <= mergedEnd and candidateEnd >= mergedStart
 				mergedStart = candidateStart < mergedStart ? candidateStart : mergedStart
 				mergedEnd = candidateEnd > mergedEnd ? candidateEnd : mergedEnd
-				freeCount--
-				freeStarts.saveInt(i, freeStarts.loadInt(freeCount))
-				freeSizes.saveInt(i, freeSizes.loadInt(freeCount))
-				freeStarts.removeInt(freeCount)
-				freeSizes.removeInt(freeCount)
+				removeFreeRange(i)
 			else
 				i++
 		if mergedEnd == storageEnd

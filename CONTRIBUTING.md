@@ -1,13 +1,8 @@
 # Contributing
 
-The standard library has greatly flourished due to amazing feedback, pull requests and issue reports. Bugs and anomalies have been fixed and documented. We highly appreciate any PR with fixes or improvements. However a few points of advice:
+Keep each pull request focused on one change. Follow the [coding conventions](https://wurstlang.org/manual.html#coding-conventions), add unit tests beside the affected package and run the [library checks](README.md#check-the-library). Include the test results in your pull request.
 
-* Please keep PRs as small as possible to allow for easier review and faster merging
-* Make sure you follow the [Coding Conventions](https://wurstlang.org/manual.html#coding-conventions)
-* Keep focused unit tests alongside the end-to-end coverage required below
-* Expect there to be requests for changes and suggestions by different members
-
-If further natives need to be implemented for compiletime, they can be requested via a Feature Request.
+If a native is missing from the compile-time interpreter, open a feature request in [WurstScript](https://github.com/wurstscript/WurstScript/issues) with a small example of the call you need.
 
 ## Behavior-change test gate
 
@@ -25,4 +20,4 @@ Keep the shared native bridge in `ClosureFrames` and `ClosureKeyPresses`; dispat
 
 If the runtime or test harness is unavailable, prepare the test and document what remains to run. Keep the change unverified until the required evidence exists; do not substitute a green interpreter-only CI run.
 
-Feel free to join our [Discord](https://discord.gg/mSHZpWcadz) if you would like to contribute.
+You can discuss changes on [Discord](https://discord.gg/mSHZpWcadz).

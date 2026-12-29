@@ -15,7 +15,8 @@ class PrepareRegressionsTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         source = Path(__file__).resolve().parents[1]
-        for name in ('tests/prepare_regressions.py', 'tests/fixtures/RegressionBase.w3x',
+        for name in ('tests/prepare_regressions.py', 'tests/regression_project.py',
+                     'tests/fixtures/RegressionBase.w3x',
                      'tests/fixtures/UnitIndexer_config.wurst',
                      'tests/fixtures/RegressionIndexerPolicy.wurst',
                      'tests/fixtures/RegressionLateIndexHook.wurst',
@@ -84,6 +85,15 @@ class PrepareRegressionsTests(unittest.TestCase):
                       (project / 'wurst/tests/StdlibRegressionTests.wurst').read_text())
         self.assertIn('backing + 1024',
                       (project / 'wurst/tests/UnitIndexer_config.wurst').read_text())
+
+    def test_dummy_recycler_focus_runs_only_the_recycler(self):
+        result = self.prepare('jass', 'dummy-recycler')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        project = self.root / '_build/regression-map-jass'
+        entry = (project / 'wurst/tests/StdlibRegressionTests.wurst').read_text()
+        self.assertIn('runDummyRecyclerRegressions()', entry)
+        self.assertNotIn('runNativeLifecycleRegressions()', entry)
+        self.assertEqual(json.loads((project / 'source-manifest.json').read_text())['focus'], 'dummy-recycler')
 
     def test_repeated_preparation_preserves_existing_evidence(self):
         self.assertEqual(self.prepare('lua').returncode, 0)

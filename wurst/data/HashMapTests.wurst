@@ -7,6 +7,7 @@ function testHas()
 	map.has(5).assertEquals(false)
 	map.put(5, 1)
 	map.has(5).assertEquals(true)
+	destroy map
 
 @Test
 function testPutGet()
@@ -16,6 +17,7 @@ function testPutGet()
 	map.get(5).assertEquals(0)
 	map.remove(3)
 	map.get(3).assertEquals(0)
+	destroy map
 
 @Test
 function testRemove()
@@ -25,6 +27,7 @@ function testRemove()
 	map.has(5).assertEquals(false)
 	map.remove(3)
 	map.has(3).assertEquals(false)
+	destroy map
 
 /** removeValue used "firstMatch != null" as its found-flag, so a key whose
 	underlying int is 0 was never removed. */
@@ -41,6 +44,7 @@ function testRemoveValueZeroKey()
 	map.size().assertEquals(0)
 	map.hasKey(0).assertFalse()
 	map.hasKey(1).assertFalse()
+	destroy map
 
 @Test
 function testRemoveValueAll()
@@ -59,6 +63,7 @@ function testRemoveValueAll()
 	map.size().assertEquals(1)
 	map.removeValue(1234, false)
 	map.size().assertEquals(1)
+	destroy map
 
 @Test
 function testIterableMapGetAndRemove()
@@ -71,13 +76,14 @@ function testIterableMapGetAndRemove()
 	map.hasKey(1).assertFalse()
 	map.hasKey(2).assertTrue()
 	map.get(2).assertEquals(200)
+	destroy map
 
 @Test
 function testBooleanHashmap()
 	let hm = new HashMap<int, boolean>
 	hm.put(1, true)
 	hm.get(1).assertEquals(true)
-
+	destroy hm
 
 @Test
 function testSize()
@@ -102,6 +108,7 @@ function testSize()
 	hm.size().assertEquals(1)
 	hm.getAndRemove(1)
 	hm.size().assertEquals(0)
+	destroy hm
 
 /* IterableMap */
 @Test
@@ -125,6 +132,8 @@ function testIterableMap()
 	test.assertEquals("string1 string3")
 	otherMap.hasKey(2).assertFalse()
 	otherMap.hasKey(3).assertTrue()
+	destroy otherMap
+	destroy map
 
 @Test
 function testIMIterator()
@@ -138,6 +147,7 @@ function testIMIterator()
 	for key in map
 		map.get(key).assertEquals(vals[i])
 		i++
+	destroy map
 
 @Test
 function testIMGetPut()
@@ -151,6 +161,7 @@ function testIMGetPut()
 	map.get(5).assertEquals(1)
 	map.put(5, 2)
 	map.get(5).assertEquals(2)
+	destroy map
 
 @Test
 function testIMHasKeyRemove()
@@ -163,6 +174,7 @@ function testIMHasKeyRemove()
 	map.hasKey(6).assertEquals(false)
 	map.remove(5)
 	map.hasKey(5).assertEquals(false)
+	destroy map
 
 @Test
 function testIMRemoveValue()
@@ -181,6 +193,7 @@ function testIMRemoveValue()
 	map.removeValue(1, true)
 	map.hasKey(6).assertEquals(false)
 	map.hasKey(3).assertEquals(false)
+	destroy map
 
 @Test
 function testIMRemoveValueSingle()
@@ -192,6 +205,7 @@ function testIMRemoveValueSingle()
 	map.removeValue(1, false)
 	map.hasKey(5).assertEquals(false)
 	map.hasKey(6).assertEquals(true)
+	destroy map
 
 @Test
 function testIMAddAll()
@@ -211,6 +225,8 @@ function testIMAddAll()
 	map.addAll(map2)
 	for i = 0 to 4
 		map.get(keys[i]).assertEquals(vals[i])
+	destroy map2
+	destroy map
 
 @Test
 function testIMCopy()
@@ -220,9 +236,14 @@ function testIMCopy()
 		..put(9, 5)
 
 	let map2 = map.copy()
-
+	map2.size().assertEquals(map.size())
 	for key in map
 		map2.get(key).assertEquals(map.get(key))
+	map2.remove(8)
+	map.hasKey(8).assertTrue()
+	map2.hasKey(8).assertFalse()
+	destroy map2
+	destroy map
 
 @Test
 function testIMCopyConstructor()
@@ -235,6 +256,8 @@ function testIMCopyConstructor()
 
 	for key in map
 		map2.get(key).assertEquals(map.get(key))
+	destroy map2
+	destroy map
 
 @Test
 function testIMFlush()
@@ -291,6 +314,7 @@ function testIterableMapIteratorRemoveDropsEntry()
 	map.hasKey(1).assertFalse()
 	map.get(1).assertEquals(0)
 	map.size().assertEquals(0)
+	destroy map
 
 @Test
 function testIterableMapIteratorRemoveOncePerNext()
@@ -311,6 +335,7 @@ function testIterableMapIteratorRemoveOncePerNext()
 	map.has(1).assertTrue()
 	map.has(2).assertFalse()
 	map.has(3).assertTrue()
+	destroy map
 
 @Test
 function testIterableMapIteratorRemoveSome()
@@ -335,6 +360,7 @@ function testIterableMapIteratorRemoveSome()
 	for key in map
 		sum += key
 	sum.assertEquals(4)
+	destroy map
 
 @Test
 function testIterableMapRemoveValueManyKeys()
@@ -346,6 +372,7 @@ function testIterableMapRemoveValueManyKeys()
 	map.size().assertEquals(0)
 	map.has(150).assertFalse()
 	map.hasKey(300).assertFalse()
+	destroy map
 
 @Test
 function testIterableMapRemoveThenReinsertAppearsAtEnd()
@@ -361,6 +388,7 @@ function testIterableMapRemoveThenReinsertAppearsAtEnd()
 	order.assertEquals("2,3,1,")
 	map.get(1).assertEquals(11)
 	map.size().assertEquals(3)
+	destroy map
 
 @Test
 function testHashMapZeroValueIsPresent()
@@ -369,6 +397,7 @@ function testHashMapZeroValueIsPresent()
 	map.has(7).assertTrue()
 	map.size().assertEquals(1)
 	map.get(7).assertEquals(0)
+	destroy map
 
 @Test
 function testHashMapRemoveThenReinsert()
@@ -381,6 +410,7 @@ function testHashMapRemoveThenReinsert()
 	map.has(1).assertTrue()
 	map.get(1).assertEquals(20)
 	map.size().assertEquals(1)
+	destroy map
 
 @Test
 function testHashMapExtremeKeys()
@@ -398,6 +428,7 @@ function testHashMapExtremeKeys()
 	map.has(INT_MIN).assertFalse()
 	map.has(INT_MAX).assertTrue()
 	map.size().assertEquals(3)
+	destroy map
 
 @Test
 function testHashMapStringKeysAreCaseSensitive()
@@ -408,6 +439,7 @@ function testHashMapStringKeysAreCaseSensitive()
 	map.get("Alpha").assertEquals(1)
 	map.get("alpha").assertEquals(2)
 	map.has("ALPHA").assertFalse()
+	destroy map
 
 /** Real keys and values are stored through R2I_PRECISION (3 decimals). */
 @Test
@@ -419,3 +451,4 @@ function testHashMapRealQuantisation()
 	map.put(1.2344, 2.5006)
 	map.has(1.234).assertTrue()
 	map.get(1.234).assertEquals(2.5)
+	destroy map

@@ -6,36 +6,36 @@ function testHashSet()
 	let set = new HashSet<int>
 	..add(4, 5, 6, 3, 5)
 
-	// Test count
 	set.count(5).assertEquals(1)
 	set.count(6).assertEquals(1)
 	set.count(8).assertEquals(0)
 
-	// Test has
 	set.has(5).assertEquals(true)
 	set.has(9).assertEquals(false)
 
-	// Test removeAt
 	set.get(0).assertEquals(4)
 	set.has(4).assertEquals(true)
 	set.removeAt(0)
 	set.has(4).assertEquals(false)
 
-	// Test remove
 	set.get(0).assertEquals(5)
-	set.remove(3)
+	set.remove(3).assertTrue()
+	set.remove(3).assertFalse()
 	set.size().assertEquals(2)
+	destroy set
 
-@Test function testFenixOrder()
+@Test function testRemovalPreservesOrder()
 	let hset = new HashSet<int>
 	hset..add(1, 2, 3)..remove(2)
 	hset.get(0).assertEquals(1)
 	hset.get(1).assertEquals(3)
+	destroy hset
 
-@Test function testRemoval()
+@Test function testRemovalAfterShiftUsesUpdatedPosition()
 	let hset = new HashSet<int>
 	..add(4, 5, 6, 3, 5)
 	hset.removeAt(0)
 	hset.get(0).assertEquals(5)
 	hset.remove(5)
 	hset.get(0).assertEquals(6)
+	destroy hset

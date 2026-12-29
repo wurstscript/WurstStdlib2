@@ -55,8 +55,7 @@ public class Cinematic
             ending.apply()
 
     /**
-        Build a cinematic from a sequence of CineSeqs, and one final CineSeq which should be used for cleanup. The final
-        CineSeq is run even if the cinematic is skip_()'d.
+        Play the sequences in order. The ending runs even when skip_() stops playback.
     */
     construct(LinkedList<CineSeq> sequence, CineSeq ending)
         running = true
@@ -105,25 +104,20 @@ public class Cinematic
 
     static function fadeOut(duration duration)
         EnableUserUI(false)
-        SetCineFilterTexture("ReplaceableTextures\\CameraMasks\\White_mask.blp")
-        SetCineFilterBlendMode(BLEND_MODE_BLEND)
-        SetCineFilterTexMapFlags(TEXMAP_FLAG_NONE)
-        SetCineFilterStartUV(0, 0, 1, 1)
-        SetCineFilterEndUV(0, 0, 1, 1)
-        SetCineFilterStartColor(0, 0, 0, 0)
-        SetCineFilterEndColor(0, 0, 0, 255)
-        SetCineFilterDuration(duration.seconds)
-        DisplayCineFilter(true)
+        fade(duration, 0, 255)
 
     static function fadeIn(duration duration)
         EnableUserUI(true)
+        fade(duration, 255, 0)
+
+    private static function fade(duration duration, int startAlpha, int endAlpha)
         SetCineFilterTexture("ReplaceableTextures\\CameraMasks\\White_mask.blp")
         SetCineFilterBlendMode(BLEND_MODE_BLEND)
         SetCineFilterTexMapFlags(TEXMAP_FLAG_NONE)
         SetCineFilterStartUV(0, 0, 1, 1)
         SetCineFilterEndUV(0, 0, 1, 1)
-        SetCineFilterStartColor(0, 0, 0, 255)
-        SetCineFilterEndColor(0, 0, 0, 0)
+        SetCineFilterStartColor(0, 0, 0, startAlpha)
+        SetCineFilterEndColor(0, 0, 0, endAlpha)
         SetCineFilterDuration(duration.seconds)
         DisplayCineFilter(true)
 

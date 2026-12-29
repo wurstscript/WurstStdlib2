@@ -8,10 +8,15 @@ import ObjectIds
 /* 	FileIO for Patches 1.31 and up with chunked string support for big data.
 	Reads and writes using preload files by manipulating default ability tooltips.
 
-	Read a file:
-	>	let fileContent = new File("MyFileName.pld").readAsString(localPlayer)
+	To read player 1's file, pass the same player on every client. Close the
+	file when finished.
 
-	Write a file:
+	>	let file = new File("MyFileName.pld")
+	>	let fileContent = file.readAsString(Player(0))
+	>	file.close()
+
+	To write on every client, use the local player.
+
 	>	new File("MyFileName.pld")..write(localPlayer, "MyContent")..close()
 
 	DESYNC WARNING
@@ -20,10 +25,10 @@ import ObjectIds
 	return data on that player's machine and return an empty result everywhere
 	else. The returned value is therefore *not* synchronised.
 
-	Never branch game state on it directly:
+	Using that local result to change game state can desynchronise players.
 
 	>	// DESYNCS: only one player takes this branch
-	>	if new File("save.pld").readAsString(localPlayer) == "unlocked"
+	>	if fileContent == "unlocked"
 	>		unlockHero()
 
 	Send the value through a sync layer first (see package SyncSimple), and act

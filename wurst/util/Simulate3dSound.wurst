@@ -3,85 +3,21 @@ import NoWurst
 import TimerUtils
 import Unit
 import Player
-/*
-*********************************************************************
-*
-*   Simulates a 3D Sound using a regular sound. This extends the
-*   functionality for regular sounds, allowing you to apply 3D
-*   sound effects and positioning. In addition, you can use the
-*   sound functions that require the sound to be normal (non-3D).
-*
-*   This will allow you to use sounds that normally wouldn't work
-*   as 3D (for example, 2-channel wav).
-*
-********************************************************************
-*
-*   Description of Arguments
-*
-*	   sound s
-*
-*		   - The base sound to be played. The function will play
-*			 the sound for you. This sound must already exist as
-*			 an object (you have to create it).
-*
-*	   unit u
-*
-*		   - The sound will follow this unit around. The closer
-*			 the camera is to this unit, the louder the sound.
-*
-*	   real x, y
-*
-*		   - The sound will project from this point. The volume
-*			 is loudest within the point's area.
-*
-*	   real minD (minimum distance)
-*
-*		   - Determines how far the camera can go without attenuating
-*			 the volume. From the origin to this distance, the sound's
-*			 volume will be 100%.
-*
-*	   real maxD (maximum distance)
-*
-*		   - Once the camera is past the minimum distance, it will
-*			 gradually reduce until it hits the maximum distance.
-*			 Once it is at the maximum distance or beyond, it will
-*			 no longer lose volume unless it hits the distance cutoff.
-*
-*	   real distCutoff (distance cutoff)
-*
-*		   - The sound will fade to 0% volume once it hits this distance.
-*			 If the camera is farther than "distCutoff" when the sound
-*			 is played, the sound will not be heard by that player.
-*
-********************************************************************
-*
-*   Functions
-*
-*	   bindSoundToUnit(sound s, unit u, real minD, real maxD, real distCut) returns Sim3DSound
-*		   - Attaches a regular sound to a unit.
-*	   bindSoundToPoint(sound s, real x, real y, real minD, real maxD, real distCut) returns Sim3DSound
-*		   - Attaches a regular sound to a point.
-*	   bindSoundToUnitForPlayer(player p, ...) / bindSoundToPointForPlayer(player p, ...)
-*		   - Same as above, but the sound is only started for player p.
-*	   Sim3DSound.setSoundPosition(unit u) / Sim3DSound.setSoundPosition(vec2 pos)
-*		   - Switches the unit or point the sound is projecting from.
-*
-********************************************************************
-*
-*   Bugs
-*
-*	   This doesn't behave 100% like Warcraft 3 3D sounds. It does
-*	   not increase volume in relation to zoom (I may add that feature
-*	   in the future), and the "minimum distance" does not behave
-*	   exactly like Warcraft 3's. I'm still trying to figure it out.
-*	   However, it is realistic and works well.
-*
-********************************************************************/
-
-
-// Determines how often the volume is updated
 constant PERIOD = 0.2
 
+/**
+ * Simulates positional audio for regular sounds, including stereo WAV files.
+ * Bind an existing sound to a point or unit with bindSoundToPoint or bindSoundToUnit.
+ * The ForPlayer variants start playback only for the selected player. Use
+ * setSoundPosition to move the source or switch between a unit and a point.
+ *
+ * The camera target determines distance. Zoom has no effect. Volume falls
+ * linearly using minD as the full-volume distance. Between maxD and distCut,
+ * the calculation uses maxD. A sound that starts at or beyond distCut stays
+ * at minimum volume for the entire playback.
+ *
+ * Destroy the binding when finished. Destroying it stops future volume updates.
+ */
 public class Sim3DSound
 	private sound snd = null
 	private unit sourceUnit = null
@@ -111,7 +47,7 @@ public class Sim3DSound
 
 		if data.adjust
 			if dist > data.maxD and dist < data.distCut
-				SetSoundVolume(data.snd, R2I(data.initial -data. maxD * data.factor))
+				SetSoundVolume(data.snd, R2I(data.initial - data.maxD * data.factor))
 			else
 				let volume = R2I(data.initial - dist * data.factor) // linear reduction
 				if volume < 0
@@ -139,16 +75,7 @@ public class Sim3DSound
 		this.snd = s
 		this.source.x = x
 		this.source.y = y
-		this.distCut = distCutoff
-		this.factor = 127 / distCutoff
-		this.initial = 127 + minDist * this.factor
-		this.maxD = maxDist
-		this.dur = GetSoundDuration(s) * 0.001
-		this.adjust = dist < distCutoff * distCutoff
-		if not this.adjust
-			SetSoundVolume(s, 1)
-
-		t = getTimer()..setData(this castTo int)..startPeriodic(PERIOD, function Sim3DSound.expire)
+		startVolumeUpdates(dist, minDist, maxDist, distCutoff)
 
 	construct(sound s, unit u, real minDist, real maxDist, real distCutoff)
 		let dx = GetUnitX(u) - GetCameraTargetPositionX()
@@ -157,14 +84,17 @@ public class Sim3DSound
 
 		this.snd = s
 		this.sourceUnit = u
+		startVolumeUpdates(dist, minDist, maxDist, distCutoff)
+
+	private function startVolumeUpdates(real distanceSquared, real minDist, real maxDist, real distCutoff)
 		this.distCut = distCutoff
 		this.factor = 127 / distCutoff
 		this.initial = 127 + minDist * this.factor
 		this.maxD = maxDist
-		this.dur = GetSoundDuration(s) * 0.001
-		this.adjust = dist < distCutoff * distCutoff
+		this.dur = GetSoundDuration(snd) * 0.001
+		this.adjust = distanceSquared < distCutoff * distCutoff
 		if not this.adjust
-			SetSoundVolume(s, 1)
+			SetSoundVolume(snd, 1)
 
 		t = getTimer()..setData(this castTo int)..startPeriodic(PERIOD, function Sim3DSound.expire)
 
@@ -173,30 +103,25 @@ public class Sim3DSound
 		if t != null
 			t.release()
 
-public function bindSoundToUnit(sound s, unit u, real minD, real maxD, real distCut) returns Sim3DSound
+function startSoundIfStopped(sound s)
 	if not GetSoundIsPlaying(s)
 		StartSound(s)
+
+public function bindSoundToUnit(sound s, unit u, real minD, real maxD, real distCut) returns Sim3DSound
+	startSoundIfStopped(s)
 	return new Sim3DSound(s, u, minD, maxD, distCut)
 
-
 public function bindSoundToPoint(sound s, real x, real y, real minD, real maxD, real distCut) returns Sim3DSound
-	if not GetSoundIsPlaying(s)
-		StartSound(s)
+	startSoundIfStopped(s)
 	return new Sim3DSound(s, x, y, minD, maxD, distCut)
-
 
 public function bindSoundToUnitForPlayer(player p, sound s, unit u, real minD, real maxD, real distCut) returns Sim3DSound
 	if localPlayer == p
-		if not GetSoundIsPlaying(s)
-			StartSound(s)
-
+		startSoundIfStopped(s)
 	return new Sim3DSound(s, u, minD, maxD, distCut)
-
 
 public function bindSoundToPointForPlayer(player p, sound s, real x, real y, real minD, real maxD, real distCut) returns Sim3DSound
 	if localPlayer == p
-		if not GetSoundIsPlaying(s)
-			StartSound(s)
-
+		startSoundIfStopped(s)
 	return new Sim3DSound(s, x, y, minD, maxD, distCut)
 

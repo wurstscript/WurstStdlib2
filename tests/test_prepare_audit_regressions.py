@@ -14,7 +14,8 @@ class PrepareAuditTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         source = Path(__file__).resolve().parents[1]
-        for name in ('tests/prepare_audit_regressions.py', 'tests/fixtures/RegressionBase.w3x',
+        for name in ('tests/prepare_audit_regressions.py', 'tests/regression_project.py',
+                     'tests/fixtures/RegressionBase.w3x',
                      'wurst.build', 'wurst_run.args', 'wurst/tests/RegressionChecks.wurst',
                      'wurst/tests/RegressionAuditTests.wurst', 'wurst/data/LinkedList.wurst',
                      'wurst/tests/RegressionAbortOrderConsumer.wurst',

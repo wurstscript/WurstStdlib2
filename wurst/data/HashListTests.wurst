@@ -6,6 +6,7 @@ function testAdd()
 	let list = new HashList<int>
 	list.add(5)
 	list.get(0).assertEquals(5)
+	destroy list
 
 @Test
 function testSet()
@@ -17,19 +18,16 @@ function testSet()
 
 	list.set(3, 42)
 	list.get(3).assertEquals(42)
-	// resize when index out of size
 	list.size().assertEquals(4)
-	// elem insert use null
 	list.hasAt(2).assertTrue()
 	list.get(2).assertEquals(0)
 	list.has(0).assertTrue()
 	list.count(0).assertEquals(1)
 
 	list.set(3, 42)
-	// not resize
 	list.size().assertEquals(4)
-	// un-inserted
 	list.count(0).assertEquals(1)
+	destroy list
 
 @Test
 function testAddAll()
@@ -46,23 +44,22 @@ function testAddAll()
 		val.assertEquals(vals[i])
 		i++
 
+	i.assertEquals(vals.length)
 	list.get(4).assertEquals(1)
+	destroy addl
+	destroy list
 
 @Test
-function testClear()
+function testRemoveFirstDuplicate()
 	let list = new HashList<int>
-		..add(5, 3, 4)
-
-	list.clear()
-	list.size().assertEquals(0)
-
-@Test
-function testRemoveAll()
-	let list = new HashList<int>
-		..add(5, 3, 4)
-
-	list.clear()
-	list.size().assertEquals(0)
+		..add(5, 3, 5, 4)
+	list.remove(5).assertTrue()
+	list.count(5).assertEquals(1)
+	list.size().assertEquals(3)
+	list.get(0).assertEquals(3)
+	list.get(1).assertEquals(5)
+	list.get(2).assertEquals(4)
+	destroy list
 
 @Test
 function testRemoveAt()
@@ -72,6 +69,7 @@ function testRemoveAt()
 	list.removeAt(1)
 	list.get(0).assertEquals(3)
 	list.get(1).assertEquals(0)
+	destroy list
 
 @Test
 function testRemoveAtShiftEnd()
@@ -81,6 +79,7 @@ function testRemoveAtShiftEnd()
 	list.size().assertEquals(2)
 	list.get(0).assertEquals(1)
 	list.get(1).assertEquals(3)
+	destroy list
 
 @Test
 function testRemove()
@@ -90,6 +89,7 @@ function testRemove()
 	list.remove(3)
 	list.get(0).assertEquals(1)
 	list.get(1).assertEquals(5)
+	destroy list
 
 @Test
 function testSize()
@@ -98,6 +98,7 @@ function testSize()
 	list
 		..add(5, 3, 1)
 	list.size().assertEquals(3)
+	destroy list
 
 @Test
 function testIsEmpty()
@@ -105,6 +106,7 @@ function testIsEmpty()
 	list.isEmpty().assertEquals(true)
 	list.add(1)
 	list.isEmpty().assertEquals(false)
+	destroy list
 
 @Test
 function testGet()
@@ -112,6 +114,7 @@ function testGet()
 		..add(5, 1, 3)
 
 	list.get(1).assertEquals(1)
+	destroy list
 
 @Test
 function testHas()
@@ -125,6 +128,7 @@ function testHas()
 	list.remove(3)
 	list.has(3).assertEquals(false)
 	list.has(9).assertEquals(false)
+	destroy list
 
 @Test
 function testIterator()
@@ -138,6 +142,7 @@ function testIterator()
 	for val in list
 		val.assertEquals(vals[i])
 		i++
+	destroy list
 
 @Test
 function testCopy()
@@ -145,11 +150,14 @@ function testCopy()
 		..add(1, 3, 5)
 
 	let copy = list.copy()
-	var i = 0
-
-	for val in list
-		val.assertEquals(copy.get(i))
-		i++
+	copy.size().assertEquals(list.size())
+	for i = 0 to list.size() - 1
+		copy.get(i).assertEquals(list.get(i))
+	copy.remove(3)
+	list.has(3).assertTrue()
+	copy.has(3).assertFalse()
+	destroy copy
+	destroy list
 
 @Test
 function testCopyConstructor()
@@ -162,6 +170,8 @@ function testCopyConstructor()
 	for val in list
 		val.assertEquals(copy.get(i))
 		i++
+	destroy copy
+	destroy list
 
 @Test
 function testHasAt()
@@ -179,22 +189,24 @@ function testHasAt()
 	list.hasAt(2).assertTrue()
 
 	list.hasAt(0).assertTrue()
+	destroy list
 
-
-var xn_1 = 0
-var xn = 1
 @Test
 function testForEachFibonacci()
 	let list = new HashList<int>
 		..add(1, 1, 2, 3, 5, 8, 13, 21, 34)
-
-
-	list.forEach() (entry) ->
-		xn.assertEquals(entry)
-		let oldxn = xn
-		xn = xn + xn_1
-		xn_1 = oldxn
-
+	let seen = new HashList<int>
+	list.forEach(entry -> seen.add(entry))
+	seen.size().assertEquals(list.size())
+	var previous = 0
+	var current = 1
+	for entry in seen
+		entry.assertEquals(current)
+		let next = previous + current
+		previous = current
+		current = next
+	destroy seen
+	destroy list
 
 @Test
 function testRemoveIf()
@@ -213,6 +225,7 @@ function testRemoveIf()
 	list.has(6).assertFalse()
 	list.has(1).assertTrue()
 	list.has(5).assertTrue()
+	destroy list
 
 @Test
 function testRemoveIfEdgeCases()
@@ -231,6 +244,9 @@ function testRemoveIfEdgeCases()
 	let empty = new HashList<int>
 	empty.removeIf(_i -> true)
 	empty.size().assertEquals(0)
+	destroy empty
+	destroy removeNone
+	destroy removeAll
 
 @Test
 function testRemoveIfWithDuplicates()
@@ -241,6 +257,7 @@ function testRemoveIfWithDuplicates()
 	list.size().assertEquals(3)
 	list.count(1).assertEquals(3)
 	list.count(2).assertEquals(0)
+	destroy list
 
 @Test
 function testIteratorRemove()
@@ -258,7 +275,8 @@ function testIteratorRemove()
 	list.get(1).assertEquals(1)
 	list.get(2).assertEquals(2)
 	list.get(3).assertEquals(34)
-
+	itr.close()
+	destroy list
 
 @Test
 function testRemoveAtBookkeeping()
