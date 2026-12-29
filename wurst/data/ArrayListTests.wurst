@@ -1,0 +1,493 @@
+package ArrayListTests
+import ArrayList
+
+// ============================================================================
+// CORE API
+// ============================================================================
+
+@Test
+function testAddGetSet()
+    let list = new ArrayList<int>()
+    list.add(10, 20, 30)
+    list.size().assertEquals(3)
+    list.get(0).assertEquals(10)
+    list.get(2).assertEquals(30)
+    list.set(1, 99)
+    list.get(1).assertEquals(99)
+    destroy list
+
+@Test
+function testForLoop()
+    let list = new ArrayList<int>()
+    list.add(1, 2, 3, 4)
+    list.updateAll(i -> i + 1)
+
+    var result = 0
+    for i = 0 to list.size() - 1
+        result += list.get(i)
+
+    result.assertEquals(2 + 3 + 4 + 5)
+    destroy list
+
+@Test
+function testIndexOperator()
+    let list = new ArrayList<int>()
+    list.add(10, 20, 30)
+    // read via []
+    list[0].assertEquals(10)
+    list[2].assertEquals(30)
+    // write via []
+    list[1] = 99
+    list.get(1).assertEquals(99)
+    list[1].assertEquals(99)
+    destroy list
+
+@Test
+function testIndexOperatorReal()
+    // regression: the [] operator must work for non-int element types too
+    let list = new ArrayList<real>()
+    list.add(1.5, 2.5, 3.5)
+    list[1].assertEquals(2.5)
+    list[0] = 9.5
+    list[0].assertEquals(9.5)
+    destroy list
+
+@Test
+function testAddAll()
+    let list = new ArrayList<int>()
+    let list2 = new ArrayList<int>()
+
+    list.add(1, 2)
+    list2.add(3, 4)
+    list.addAll(list2)
+
+    list.get(2).assertEquals(3)
+    list.get(3).assertEquals(4)
+
+    var result = 0
+    for i = 0 to list.size() - 1
+        result += list.get(i)
+    result.assertEquals(1 + 2 + 3 + 4)
+
+    destroy list
+    destroy list2
+
+@Test
+function testClosures()
+    let list = new ArrayList<int>()
+    list.add(1, 2, 3, 4)
+
+    list.updateAll(i -> i * 2)          // [2, 4, 6, 8]
+    list.get(3).assertEquals(8)
+
+    list.removeIf(i -> i > 4)           // [2, 4]
+    list.size().assertEquals(2)
+
+    let realList = list.map<real>(i -> i * 10.)
+    realList.get(1).assertEquals(40.)
+
+    destroy list
+    destroy realList
+
+@Test
+function testRemoveIf()
+    // ordered removal preserves the order of the survivors
+    let list = new ArrayList<int>()
+    for i = 1 to 6
+        list.add(i)
+    list.removeIf(i -> i % 2 == 0)      // remove evens -> [1, 3, 5]
+    list.size().assertEquals(3)
+    list.get(0).assertEquals(1)
+    list.get(1).assertEquals(3)
+    list.get(2).assertEquals(5)
+    destroy list
+
+@Test
+function testRemoveIf_all()
+    // removing everything must not run out of bounds
+    let list = asArrayList(1, 2, 3, 4)
+    list.removeIf(i -> true)
+    list.size().assertEquals(0)
+    destroy list
+
+@Test
+function testRemoveUnorderedIf()
+    let list = new ArrayList<int>()
+    for i = 1 to 6
+        list.add(i)
+    list.removeUnorderedIf(i -> i > 3)  // remove 4, 5, 6 (order not preserved)
+    list.size().assertEquals(3)
+    list.has(1).assertTrue()
+    list.has(2).assertTrue()
+    list.has(3).assertTrue()
+    list.has(4).assertFalse()
+    destroy list
+
+@Test
+function testFilter()
+    let list = new ArrayList<int>()
+    for i = 1 to 6
+        list.add(i)
+    let filtered = list.filter(i -> i > 3)
+    filtered.size().assertEquals(3)
+    filtered.get(2).assertEquals(6)
+    destroy list
+    destroy filtered
+
+@Test
+function testResetRetainsCapacityAndReplacesLogicalContents()
+    let list = new ArrayList<int>(2)
+    list.add(1, 2)
+    list.reset()
+    list.size().assertEquals(0)
+    list.add(3, 4)
+    list.size().assertEquals(2)
+    list.get(0).assertEquals(3)
+    list.get(1).assertEquals(4)
+    destroy list
+
+@Test
+function testFoldl()
+    let list = new ArrayList<int>()
+    for i = 1 to 6
+        list.add(i)
+    list.foldl<int>(0, (i, q) -> q + i).assertEquals(21)
+    destroy list
+
+@Test
+function testFind()
+    let list = asArrayList(1, 2, 3, 4)
+    list.find(i -> i > 2).assertEquals(3)
+    destroy list
+
+@Test
+function testGenerics()
+    let list = new ArrayList<string>()
+    list.add("a", "b", "c")
+    list.get(1).assertEquals("b")
+
+    let list2 = new ArrayList<real>()
+    list2.add(1.230, 2.563, 1213143.)
+    list2.get(0).assertEquals(1.230)
+    list2.get(2).assertEquals(1213143.)
+
+    destroy list
+    destroy list2
+
+@Test
+function testSort()
+    let list = new ArrayList<int>()
+    for i = 0 to 500
+        list.add(GetRandomInt(-100, 100) * 2 + 1)
+    list.sort()
+    for i = 0 to list.size() - 2
+        list.get(i).assertLessThanOrEqual(list.get(i + 1))
+    destroy list
+
+/** Exercises the insertion-sort cutoff and the recurse-into-smaller-partition
+    path with inputs that are worst cases for a naive quicksort. */
+@Test
+function testSortAdversarialInputs()
+    // already sorted
+    let ascending = new ArrayList<int>(600)
+    for i = 0 to 500
+        ascending.add(i)
+    ascending.sort()
+    for i = 0 to ascending.size() - 2
+        ascending.get(i).assertLessThanOrEqual(ascending.get(i + 1))
+    ascending.get(0).assertEquals(0)
+    ascending.get(500).assertEquals(500)
+    destroy ascending
+
+    // reverse sorted
+    let descending = new ArrayList<int>(600)
+    for i = 500 downto 0
+        descending.add(i)
+    descending.sort()
+    for i = 0 to descending.size() - 2
+        descending.get(i).assertLessThanOrEqual(descending.get(i + 1))
+    descending.get(0).assertEquals(0)
+    descending.get(500).assertEquals(500)
+    destroy descending
+
+    // all equal
+    let uniform = new ArrayList<int>(200)
+    for i = 0 to 199
+        uniform.add(7)
+    uniform.sort()
+    uniform.get(0).assertEquals(7)
+    uniform.get(199).assertEquals(7)
+    destroy uniform
+
+@Test
+function testSortSmallLists()
+    // sizes at and around the insertion sort cutoff
+    for length = 0 to 15
+        let list = new ArrayList<int>(16)
+        for i = length downto 1
+            list.add(i)
+        list.sort()
+        list.size().assertEquals(length)
+        for i = 0 to list.size() - 2
+            list.get(i).assertLessThanOrEqual(list.get(i + 1))
+        if length > 0
+            list.get(0).assertEquals(1)
+            list.get(length - 1).assertEquals(length)
+        destroy list
+
+@Test
+function testAddAllGrowsOnce()
+    let source = new ArrayList<int>(64)
+    for i = 1 to 50
+        source.add(i)
+
+    // target starts far too small, so addAll has to reserve in one step
+    let target = new ArrayList<int>(2)
+    target.add(-1)
+    target.addAll(source)
+
+    target.size().assertEquals(51)
+    target.get(0).assertEquals(-1)
+    target.get(1).assertEquals(1)
+    target.get(50).assertEquals(50)
+    destroy target
+    destroy source
+
+@Test
+function testAddAllSelf()
+    let list = new ArrayList<int>(2)
+    list.add(1, 2, 3)
+    list.addAll(list)
+    list.size().assertEquals(6)
+    list.get(0).assertEquals(1)
+    list.get(2).assertEquals(3)
+    list.get(3).assertEquals(1)
+    list.get(5).assertEquals(3)
+    destroy list
+
+@Test
+function testSortReal()
+    let list = new ArrayList<real>()
+    for i = 6 downto 1
+        list.add(i.toReal())
+    list.sort()
+    list.get(0).assertEquals(1.)
+    list.get(5).assertEquals(6.)
+    destroy list
+
+@Test
+function testSortRealFractional()
+    // regression: reals within 1.0 of each other must still be ordered correctly
+    // (a truncating comparator would treat them as equal and leave them unsorted)
+    let list = new ArrayList<real>()
+    list.add(1.4, 1.1, 1.3, 1.2, 1.0)
+    list.sort()
+    for i = 0 to list.size() - 2
+        list.get(i).assertLessThanOrEqual(list.get(i + 1))
+    list.get(0).assertEquals(1.0)
+    list.get(4).assertEquals(1.4)
+    destroy list
+
+@Test
+function testSortIntExtremes()
+    // regression: a subtraction-based comparator overflows when the difference
+    // exceeds the 32-bit range, flipping the order of extreme values
+    let list = new ArrayList<int>()
+    list.add(INT_MAX, INT_MIN, 0)
+    list.sort()
+    list.get(0).assertEquals(INT_MIN)
+    list.get(1).assertEquals(0)
+    list.get(2).assertEquals(INT_MAX)
+    destroy list
+
+@Test
+function testAddAt()
+    let list = new ArrayList<int>()
+    for i = 1 to 6
+        list.add(i)
+    list.addAt(7, 4)                    // 1 2 3 4 7 5 6
+    list.size().assertEquals(7)
+    list.get(4).assertEquals(7)
+    list.get(5).assertEquals(5)
+    destroy list
+
+@Test
+function testAddtoStart()
+    let list = asArrayList(2, 3)
+    list.addtoStart(1)
+    list.get(0).assertEquals(1)
+    list.get(1).assertEquals(2)
+    list.addAt(4, list.size())         // insert at end
+    list.getLast().assertEquals(4)
+    destroy list
+
+@Test
+function testRemoveAtOrdered()
+    let list = asArrayList(1, 2, 3, 4)
+    list.removeAtOrdered(1).assertEquals(2)
+    list.size().assertEquals(3)
+    list.get(1).assertEquals(3)        // shifted over
+    list.get(2).assertEquals(4)
+    destroy list
+
+@Test
+function testRemoveAtUnordered()
+    let list = asArrayList(1, 2, 3, 4)
+    list.removeAtUnordered(0).assertEquals(1)   // last element swapped into 0
+    list.size().assertEquals(3)
+    list.get(0).assertEquals(4)
+    destroy list
+
+@Test
+function testRemoveUnordered()
+    let list = asArrayList(1, 2, 3)
+    list.removeUnordered(2).assertTrue()
+    list.size().assertEquals(2)
+    list.has(2).assertFalse()
+    list.removeUnordered(99).assertFalse()
+    destroy list
+
+@Test
+function testIndexOfHasReplace()
+    let list = new ArrayList<string>()
+    list.add("a", "b", "c")
+    list.indexOf("b").assertEquals(1)
+    list.indexOf("x").assertEquals(-1)
+    list.has("c").assertTrue()
+    list.has("x").assertFalse()
+    list.replace("b", "z").assertTrue()
+    list.get(1).assertEquals("z")
+    list.replace("nope", "y").assertFalse()
+    destroy list
+
+@Test
+function testGetters()
+    let list = new ArrayList<string>()
+    list.add("a", "c", "b")
+    list.getFirst().assertEquals("a")
+    list.getLast().assertEquals("b")
+    list.peek().assertEquals("b")
+    list.get(1).assertEquals("c")
+    destroy list
+
+@Test
+function testGetRandomElement()
+    let list = asArrayList(5, 5, 5)
+    list.getRandomElement().assertEquals(5)
+    destroy list
+
+@Test
+function testQueue()
+    let list = new ArrayList<string>()
+        ..enqueue("a")
+        ..enqueue("b")
+        ..enqueue("c")
+    list.dequeue().assertEquals("a")
+    list.dequeue().assertEquals("b")
+    list.dequeue().assertEquals("c")
+    list.isEmpty().assertTrue()
+    destroy list
+
+@Test
+function testStack()
+    let list = new ArrayList<string>()
+        ..push("a")
+        ..push("b")
+        ..push("c")
+    list.peek().assertEquals("c")
+    list.pop().assertEquals("c")
+    list.pop().assertEquals("b")
+    list.pop().assertEquals("a")
+    destroy list
+
+@Test
+function testGrowth()
+    let list = new ArrayList<int>(2)
+    for i = 1 to 100
+        list.add(i)
+    list.size().assertEquals(100)
+    list.get(99).assertEquals(100)
+    destroy list
+
+@Test
+function testCopy()
+    let list = new ArrayList<int>()
+    list.add(1, 2, 3, 4, 5)
+    let cp = list.copy()
+    cp.size().assertEquals(5)
+    cp.get(2).assertEquals(3)
+
+    cp.set(2, 99)
+    list.get(2).assertEquals(3)        // copy is independent
+    cp.get(2).assertEquals(99)
+
+    destroy list
+    destroy cp
+
+@Test
+function testCopyEmpty()
+    // regression: copying an empty list must not error on a 0-capacity request
+    let empty = new ArrayList<int>()
+    let cp = empty.copy()
+    cp.size().assertEquals(0)
+    cp.add(1)
+    cp.get(0).assertEquals(1)
+    destroy empty
+    destroy cp
+
+@Test
+function testMapEmpty()
+    // regression: mapping an empty list must not error on a 0-capacity request
+    let empty = new ArrayList<int>()
+    let mapped = empty.map<string>(i -> i.toString())
+    mapped.size().assertEquals(0)
+    destroy empty
+    destroy mapped
+
+@Test
+function testClearKeepsStorage()
+    let list = new ArrayList<int>(32)
+    for i = 0 to 15
+        list.add(i)
+    list.clear()
+    list.size().assertEquals(0)
+    // still usable and reuses the same storage (no realloc needed)
+    list.add(99)
+    list.get(0).assertEquals(99)
+    destroy list
+
+@Test
+function testJoin()
+    let list = new ArrayList<string>()
+        ..add("this", "is", "a", "string")
+    list.join().assertEquals("thisisastring")
+    list.joinBy(" ").assertEquals("this is a string")
+    destroy list
+
+@Test
+function testAsArrayList()
+    asArrayList(1, 2, 3, 4).foldl<int>(0, (i, q) -> q + i)
+        .assertEquals(asArrayList(4, 3, 2, 1).foldl<int>(0, (i, q) -> q + i))
+
+@Test
+function testNestedArrayList()
+    let outer = new ArrayList<ArrayList<int>>()
+    outer.add(asArrayList(1, 2, 3))
+    outer.add(asArrayList(4, 5))
+
+    outer.size().assertEquals(2)
+    outer.get(0).size().assertEquals(3)
+    outer.get(1).get(0).assertEquals(4)
+
+    // mutate inner list via reference
+    outer.get(0).set(1, 99)
+    outer.get(0).get(1).assertEquals(99)
+
+@Test
+function testNullElements()
+    let list = new ArrayList<string>()
+    list.add("a", null, "b")
+    list.size().assertEquals(3)
+    (list.get(1) == null).assertTrue()
+    list.indexOf(null).assertEquals(1)
+    destroy list

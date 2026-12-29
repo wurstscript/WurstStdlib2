@@ -1,0 +1,20 @@
+package ArrayListCallbacks
+import NoWurst
+
+public interface ArrayListPredicate<T:>
+    function isTrueFor(T t) returns boolean
+
+public interface ALItrClosure<T:>
+    function run(T t)
+
+public interface ArrayListUpdater<T:>
+    function update(T t) returns T
+
+public interface MapClosure<T:, Q:>
+    function run(T t) returns Q
+
+public interface FoldClosure<T:, Q:>
+    function run(T t, Q q) returns Q
+
+public interface Comparator<T:>
+    function compare(T o1, T o2) returns int

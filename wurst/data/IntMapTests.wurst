@@ -1,0 +1,163 @@
+package IntMapTests
+import IntMap
+
+class IntMapTestValue
+    int value
+
+    construct(int value)
+        this.value = value
+
+tuple IntMapTestTuple(int number, string label)
+
+@Test
+function storesSpecializedPrimitiveValues()
+    let strings = new IntMap<string>()
+    strings.put(1, "one")
+    strings.put(2, "two")
+
+    strings.get(1).assertEquals("one")
+    strings.get(2).assertEquals("two")
+    (strings.get(3) == null).assertTrue()
+    destroy strings
+
+@Test
+function insertsReplacesAndRemovesValues()
+    let map = new IntMap<IntMapTestValue>()
+    let first = new IntMapTestValue(1)
+    let replacement = new IntMapTestValue(2)
+    let moved = new IntMapTestValue(3)
+
+    map.put(10, first)
+    map.put(20, moved)
+    map.put(10, replacement)
+    map.size().assertEquals(2)
+    (map.get(10) == replacement).assertTrue()
+
+    map.remove(10).assertTrue()
+    map.remove(10).assertFalse()
+    map.size().assertEquals(1)
+    (map.get(20) == moved).assertTrue()
+    map.keyAt(0).assertEquals(20)
+    (map.valueAt(0) == moved).assertTrue()
+
+    destroy first
+    destroy replacement
+    destroy moved
+    destroy map
+
+@Test
+function clearsAndReusesStorage()
+    let map = new IntMap<boolean>()
+    map.put(1, true)
+    map.put(2, false)
+    map.clear()
+
+    map.isEmpty().assertTrue()
+    map.has(1).assertFalse()
+    map.put(3, true)
+    map.getAndRemove(3).assertTrue()
+    map.isEmpty().assertTrue()
+    destroy map
+
+@Test
+function storesSpecializedTupleValues()
+    let map = new IntMap<IntMapTestTuple>()
+    map.put(7, IntMapTestTuple(42, "answer"))
+
+    let loaded = map.get(7)
+    loaded.number.assertEquals(42)
+    loaded.label.assertEquals("answer")
+    destroy map
+
+function assertConsistent(IntMap<int> map)
+    // every dense slot must map back to its own key and value (value = key * 2)
+    for i = 0 to map.size() - 1
+        map.has(map.keyAt(i)).assertTrue()
+        map.get(map.keyAt(i)).assertEquals(map.keyAt(i) * 2)
+        map.valueAt(i).assertEquals(map.keyAt(i) * 2)
+
+@Test
+function removingFirstMiddleAndLastKeepsDenseSlotsConsistent()
+    let map = new IntMap<int>()
+    for k = 1 to 5
+        map.put(k, k * 2)
+
+    map.remove(1).assertTrue()
+    map.size().assertEquals(4)
+    assertConsistent(map)
+    map.has(1).assertFalse()
+
+    map.remove(3).assertTrue()
+    map.size().assertEquals(3)
+    assertConsistent(map)
+
+    // 5 was moved into slot 0 and 4 into slot 1 by the unordered removals
+    map.remove(map.keyAt(map.size() - 1)).assertTrue()
+    map.size().assertEquals(2)
+    assertConsistent(map)
+
+    map.remove(map.keyAt(0)).assertTrue()
+    map.remove(map.keyAt(0)).assertTrue()
+    map.isEmpty().assertTrue()
+    destroy map
+
+@Test
+function extremeKeysAreStoredIndependently()
+    let map = new IntMap<int>()
+    map.put(INT_MIN, INT_MIN * 2)
+    map.put(INT_MAX, INT_MAX * 2)
+    map.put(0, 0)
+    map.put(-1, -2)
+    map.size().assertEquals(4)
+    map.get(INT_MIN).assertEquals(INT_MIN * 2)
+    map.get(INT_MAX).assertEquals(INT_MAX * 2)
+    map.has(0).assertTrue()
+    map.get(-1).assertEquals(-2)
+    assertConsistent(map)
+
+    map.remove(INT_MIN).assertTrue()
+    map.has(INT_MIN).assertFalse()
+    map.has(INT_MAX).assertTrue()
+    assertConsistent(map)
+    destroy map
+
+@Test
+function growingAndClearingMapsKeepsOtherIndexesIntact()
+    let left = new IntMap<int>()
+    let right = new IntMap<int>()
+    // Both maps share ArrayList<int> storage. Grow past the default capacity.
+    for key = -20 to 20
+        left.put(key, key * 2)
+        right.put(key, key * 3)
+
+    left.remove(0).assertTrue()
+    left.get(20).assertEquals(40)
+    left.clear()
+    left.has(20).assertFalse()
+    right.size().assertEquals(41)
+    right.has(0).assertTrue()
+    for key = -20 to 20
+        right.get(key).assertEquals(key * 3)
+
+    left.put(-7, 42)
+    destroy left
+    let fresh = new IntMap<int>()
+    fresh.has(-7).assertFalse()
+    right.get(-7).assertEquals(-21)
+    destroy fresh
+    destroy right
+
+@Test
+function storesHandlesWithoutConvertingThemToIntegers()
+    // Only the dense index goes through Table, even on gamecache-backed patches.
+    let timers = new IntMap<timer>()
+    let first = CreateTimer()
+    let second = CreateTimer()
+    timers.put(0, first)
+    timers.put(-1, second)
+    (timers.getAndRemove(0) == first).assertTrue()
+    (timers.get(0) == null).assertTrue()
+    (timers.get(-1) == second).assertTrue()
+    destroy timers
+    DestroyTimer(first)
+    DestroyTimer(second)
